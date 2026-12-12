@@ -1,0 +1,35 @@
+-- race_pool_r1 connmap rc=1
+   verzoeken in opnamevolgorde doorgelaten: 63 van 63
+   service 57815: antwoorden aan clients (body) WIJKEN AF van de opname ({'ok': 11, 'sold-out': 9})
+   service 57816: antwoorden aan clients (body) gelijk aan de opname ({'ok': 12, 'sold-out': 8})
+     service 57815: antwoorden aan clients wijken af, 4 van 20 bodies anders (in totaal dezelfde bodies, anders verdeeld)
+   CLUSTER-REPLAY WIJKT AF (1 verschillen)
+-- race_pool_r2 connmap rc=1
+   verzoeken in opnamevolgorde doorgelaten: 59 van 59
+   service 58835: antwoorden aan clients (body) WIJKEN AF van de opname ({'ok': 10, 'sold-out': 10})
+   service 58836: antwoorden aan clients (body) WIJKEN AF van de opname ({'ok': 9, 'sold-out': 11})
+     service 58835: antwoorden aan clients wijken af, 2 van 20 bodies anders (in totaal dezelfde bodies, anders verdeeld)
+     service 58836: antwoorden aan clients wijken af, 2 van 20 bodies anders (in totaal dezelfde bodies, anders verdeeld)
+   CLUSTER-REPLAY WIJKT AF (2 verschillen)
+-- race_pool_r3 connmap rc=1
+   verzoeken in opnamevolgorde doorgelaten: 63 van 63
+   service 59997: antwoorden aan clients (body) gelijk aan de opname ({'sold-out': 8, 'ok': 12})
+   service 59998: antwoorden aan clients (body) WIJKEN AF van de opname ({'sold-out': 9, 'ok': 11})
+     service 59998: antwoorden aan clients wijken af, 2 van 20 bodies anders (in totaal dezelfde bodies, anders verdeeld)
+   CLUSTER-REPLAY WIJKT AF (1 verschillen)
+-- race_app_r1 connmap rc=0
+   verzoeken in opnamevolgorde doorgelaten: 76 van 76
+   service 55933: antwoorden aan clients (body) gelijk aan de opname ({'ok': 19, 'sold-out': 1})
+   service 55934: antwoorden aan clients (body) gelijk aan de opname ({'ok': 17, 'sold-out': 3})
+   CLUSTER-REPLAY IDENTIEK
+-- race_app_r2 connmap rc=0
+   verzoeken in opnamevolgorde doorgelaten: 65 van 65
+   service 56527: antwoorden aan clients (body) gelijk aan de opname ({'sold-out': 9, 'ok': 11})
+   service 56528: antwoorden aan clients (body) gelijk aan de opname ({'sold-out': 6, 'ok': 14})
+   CLUSTER-REPLAY IDENTIEK
+-- race_app_r3 connmap rc=0
+   verzoeken in opnamevolgorde doorgelaten: 73 van 73
+   service 56995: antwoorden aan clients (body) gelijk aan de opname ({'sold-out': 1, 'ok': 19})
+   service 56996: antwoorden aan clients (body) gelijk aan de opname ({'sold-out': 6, 'ok': 14})
+   CLUSTER-REPLAY IDENTIEK
+KLAAR

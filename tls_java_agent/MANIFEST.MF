@@ -1,0 +1,4 @@
+Manifest-Version: 1.0
+Premain-Class: dtr.Agent
+Boot-Class-Path: dtr-agent.jar
+Can-Retransform-Classes: true

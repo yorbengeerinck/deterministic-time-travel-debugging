@@ -1,0 +1,19 @@
+Attaching 9 probes...
+
+
+@clk[418276057409, 11980]: (11980, 418, 276054779)
+@clk[418276088754, 11980]: (11980, 1796376990, 828004711)
+
+@ev[418276223458, 11980]: (send, 11980, 3, 22, 7)
+@ev[418276453290, 11980]: (recv, 11980, 3, 42, 7ÅÄ)
+@ev[418276769060, 11980]: (send, 11980, 3, 14, perl bericht 0)
+@ev[418276786202, 11980]: (send, 11980, 3, 14, perl bericht 1)
+@ev[418276793226, 11980]: (send, 11980, 3, 14, perl bericht 2)
+@ev[418276799765, 11980]: (send, 11980, 3, 200, xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx)
+@ev[418276823653, 11767]: (recv, 11767, 4, 242, perl bericht 0perl bericht 1perl bericht 2xxxxxxxxxxxxxxxxxxxxx)
+@gp[418276685628, 11980]: (11980, 1)
+@gp[418276749834, 11767]: (11767, 1)
+
+
+
+

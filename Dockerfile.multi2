@@ -1,0 +1,6 @@
+# Extra talen: Ruby en PHP (bovenop de multi-taal-image met Node, Go en Java).
+FROM ubuntu-multi:24.04
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      ruby php-cli \
+ && rm -rf /var/lib/apt/lists/*

@@ -1,0 +1,11 @@
+{
+ "Replace": {
+  "/usr/lib/go-1.24/src/time/time.go": "/root/bgclock/timepkg/time.go",
+  "/usr/lib/go-1.24/src/time/dtr_clock.go": "/root/bgclock/timepkg/dtr_clock.go",
+  "/usr/lib/go-1.24/src/time/dtr_bg.go": "/root/bgclock/timepkg/dtr_bg.go",
+  "/usr/lib/go-1.24/src/time/dtr_order.go": "/root/bgclock/timepkg/dtr_order.go",
+  "/usr/lib/go-1.24/src/net/http/server.go": "/root/bgclock/netsrv/server.go",
+  "/usr/lib/go-1.24/src/net/http/dtr_date.go": "/root/bgclock/netsrv/dtr_date.go",
+  "/usr/lib/go-1.24/src/runtime/dtr_goid.go": "/root/bgclock/runtimepkg/dtr_goid.go"
+ }
+}

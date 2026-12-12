@@ -1,0 +1,2 @@
+PIDS client=1 threads=50
+klaar: 50 threads, 20 berichten elk

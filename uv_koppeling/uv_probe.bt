@@ -1,0 +1,32 @@
+// uv_probe.bt: libuv-tap zonder instrumentatie in de app.
+// Offsets gelden voor libuv 1.50.0-2 (Debian trixie), gevonden met de dbgsym-DWARF (zie PUBLICATIE_PLAN.md).
+//   uv__read      0x1bfb0  (arg0 = uv_stream_t*)  -> leesbericht van die socket loopt nu
+//   uv_write2     0x1d740  (arg1 = uv_stream_t*, arg2 = uv_buf_t*)
+//   uv_try_write  0x1da90  (arg0 = uv_stream_t*, arg1 = uv_buf_t*)  -> node probeert eerst synchroon
+// fd staat op offset 184 in uv_stream_t (uv__io_t.fd, zie uv_stream_t-layout in libuv 1.50).
+// Gebruik: bpftrace uv_probe.bt   (alleen processen met comm "node" worden getoond)
+
+uprobe:/usr/lib/x86_64-linux-gnu/libuv.so.1.0.0:0x1bfb0
+/comm == "node"/
+{
+  @cur[tid] = arg0;
+  printf("R %d %d %d\n", tid, arg0, *(int32 *)(arg0 + 184));
+}
+
+uretprobe:/usr/lib/x86_64-linux-gnu/libuv.so.1.0.0:0x1bfb0
+/comm == "node"/
+{
+  delete(@cur[tid]);
+}
+
+uprobe:/usr/lib/x86_64-linux-gnu/libuv.so.1.0.0:0x1d740
+/comm == "node"/
+{
+  printf("W %d %d %d %d %s\n", tid, arg1, *(int32 *)(arg1 + 184), @cur[tid], str(*(uint64 *)arg2, 16));
+}
+
+uprobe:/usr/lib/x86_64-linux-gnu/libuv.so.1.0.0:0x1da90
+/comm == "node"/
+{
+  printf("T %d %d %d %d %s\n", tid, arg0, *(int32 *)(arg0 + 184), @cur[tid], str(*(uint64 *)arg1, 16));
+}

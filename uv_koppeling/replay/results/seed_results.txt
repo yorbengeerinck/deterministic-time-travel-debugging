@@ -1,0 +1,22 @@
+-- seed_r1 opname: verkocht: 24, sold-out: 16, aanvragen: 40 rc=1
+   verzoeken in opnamevolgorde doorgelaten: 64 van 64
+   service 67615: antwoorden aan clients (body) WIJKEN AF van de opname ({'ok': 12, 'sold-out': 8})
+   service 67616: antwoorden aan clients (body) WIJKEN AF van de opname ({'ok': 12, 'sold-out': 8})
+     service 67615: antwoorden aan clients wijken af, 4 van 20 bodies anders (in totaal dezelfde bodies, anders verdeeld)
+     service 67616: antwoorden aan clients wijken af, 4 van 20 bodies anders (in totaal dezelfde bodies, anders verdeeld)
+   CLUSTER-REPLAY WIJKT AF (2 verschillen)
+-- seed_r2 opname: verkocht: 24, sold-out: 16, aanvragen: 40 rc=1
+   verzoeken in opnamevolgorde doorgelaten: 64 van 64
+   service 67767: antwoorden aan clients (body) WIJKEN AF van de opname ({'ok': 12, 'sold-out': 8})
+   service 67768: antwoorden aan clients (body) WIJKEN AF van de opname ({'ok': 12, 'sold-out': 8})
+     service 67767: antwoorden aan clients wijken af, 4 van 20 bodies anders (in totaal dezelfde bodies, anders verdeeld)
+     service 67768: antwoorden aan clients wijken af, 4 van 20 bodies anders (in totaal dezelfde bodies, anders verdeeld)
+   CLUSTER-REPLAY WIJKT AF (2 verschillen)
+-- seed_r3 opname: verkocht: 16, sold-out: 24, aanvragen: 40 rc=1
+   verzoeken in opnamevolgorde doorgelaten: 56 van 56
+   service 67919: antwoorden aan clients (body) WIJKEN AF van de opname ({'sold-out': 16, 'ok': 4})
+   service 67920: antwoorden aan clients (body) WIJKEN AF van de opname ({'sold-out': 8, 'ok': 12})
+     service 67919: antwoorden aan clients wijken af, 2 van 20 bodies anders (in totaal dezelfde bodies, anders verdeeld)
+     service 67920: antwoorden aan clients wijken af, 2 van 20 bodies anders (in totaal dezelfde bodies, anders verdeeld)
+   CLUSTER-REPLAY WIJKT AF (2 verschillen)
+KLAAR

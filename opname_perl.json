@@ -1,0 +1,138 @@
+{
+ "scenario": "tcp-echt",
+ "seed": null,
+ "hash": "bf451a30f347497dd7a2ab3ea5f99e88c18283ad09e5e026895cbfb9d7482759",
+ "trace": [
+  {
+   "step": 1,
+   "t": 418276057409,
+   "node": "client",
+   "kind": "clock",
+   "payload": {
+    "pid": "11980",
+    "apppid": "1",
+    "tid": 11980,
+    "sec": 418,
+    "nsec": 276054779
+   }
+  },
+  {
+   "step": 2,
+   "t": 418276088754,
+   "node": "client",
+   "kind": "clock",
+   "payload": {
+    "pid": "11980",
+    "apppid": "1",
+    "tid": 11980,
+    "sec": 1796376990,
+    "nsec": 828004711
+   }
+  },
+  {
+   "step": 3,
+   "t": 418276223458,
+   "node": "client",
+   "kind": "send",
+   "payload": {
+    "pid": "11980",
+    "apppid": "1",
+    "tid": 11980,
+    "fd": 3,
+    "len": 22,
+    "data": "\u001a7\u0001",
+    "truncated": true
+   }
+  },
+  {
+   "step": 4,
+   "t": 418276453290,
+   "node": "client",
+   "kind": "recv",
+   "payload": {
+    "pid": "11980",
+    "apppid": "1",
+    "tid": 11980,
+    "fd": 3,
+    "len": 42,
+    "data": "\u001a7��",
+    "truncated": true
+   }
+  },
+  {
+   "step": 5,
+   "t": 418276769060,
+   "node": "client",
+   "kind": "send",
+   "payload": {
+    "pid": "11980",
+    "apppid": "1",
+    "tid": 11980,
+    "fd": 3,
+    "len": 14,
+    "data": "perl bericht 0",
+    "truncated": false
+   }
+  },
+  {
+   "step": 6,
+   "t": 418276786202,
+   "node": "client",
+   "kind": "send",
+   "payload": {
+    "pid": "11980",
+    "apppid": "1",
+    "tid": 11980,
+    "fd": 3,
+    "len": 14,
+    "data": "perl bericht 1",
+    "truncated": false
+   }
+  },
+  {
+   "step": 7,
+   "t": 418276793226,
+   "node": "client",
+   "kind": "send",
+   "payload": {
+    "pid": "11980",
+    "apppid": "1",
+    "tid": 11980,
+    "fd": 3,
+    "len": 14,
+    "data": "perl bericht 2",
+    "truncated": false
+   }
+  },
+  {
+   "step": 8,
+   "t": 418276799765,
+   "node": "client",
+   "kind": "send",
+   "payload": {
+    "pid": "11980",
+    "apppid": "1",
+    "tid": 11980,
+    "fd": 3,
+    "len": 200,
+    "data": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "truncated": true
+   }
+  },
+  {
+   "step": 9,
+   "t": 418276823653,
+   "node": "server",
+   "kind": "recv",
+   "payload": {
+    "pid": "11767",
+    "apppid": "1",
+    "tid": 11767,
+    "fd": 4,
+    "len": 242,
+    "data": "perl bericht 0perl bericht 1perl bericht 2xxxxxxxxxxxxxxxxxxxxx",
+    "truncated": true
+   }
+  }
+ ]
+}

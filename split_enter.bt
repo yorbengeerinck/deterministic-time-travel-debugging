@@ -1,0 +1,10 @@
+// Splitsing: enter-probes slaan de fd op voor de tcli-client, exit-probes schrijven geen event.
+// Meet de kost van de map-schrijfacties per syscall, zonder het wegschrijven van events.
+tracepoint:syscalls:sys_enter_write /comm == "tcli"/ { @wfd[tid] = args->fd; }
+tracepoint:syscalls:sys_exit_write /0/ { }
+tracepoint:syscalls:sys_enter_sendto /comm == "tcli"/ { @sfd[tid] = args->fd; }
+tracepoint:syscalls:sys_exit_sendto /0/ { }
+tracepoint:syscalls:sys_enter_read /comm == "tcli"/ { @rfd[tid] = args->fd; }
+tracepoint:syscalls:sys_exit_read /0/ { }
+tracepoint:syscalls:sys_enter_recvfrom /comm == "tcli"/ { @rrfd[tid] = args->fd; }
+tracepoint:syscalls:sys_exit_recvfrom /0/ { }

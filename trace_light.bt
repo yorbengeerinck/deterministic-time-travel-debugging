@@ -1,0 +1,48 @@
+// Lichte tracer: alleen getallen per event (soort, pid, fd, lengte, TAI-tijd). Geen byte-inhoud.
+// Bedoeld voor de overhead-meting; de volledige tracer (trace_sys.bt) logt ook de inhoud.
+// Soort: 1 = send, 2 = recv.
+
+tracepoint:syscalls:sys_exit_socket /comm == "tgo" || comm == "tgoc" || comm == "tsrv" || comm == "tcli" || comm == "python3" || comm == "node" || comm == "java" || comm == "ruby" || comm == "php" || comm == "perl"/ {
+  if (args->ret >= 0) { @sock[pid, (int64)args->ret] = 1; }
+}
+tracepoint:syscalls:sys_exit_accept4 /comm == "tgo" || comm == "tgoc" || comm == "tsrv" || comm == "tcli" || comm == "python3" || comm == "node" || comm == "java" || comm == "ruby" || comm == "php" || comm == "perl"/ {
+  if (args->ret >= 0) { @sock[pid, (int64)args->ret] = 1; }
+}
+tracepoint:syscalls:sys_exit_accept /comm == "tgo" || comm == "tgoc" || comm == "tsrv" || comm == "tcli" || comm == "python3" || comm == "node" || comm == "java" || comm == "ruby" || comm == "php" || comm == "perl"/ {
+  if (args->ret >= 0) { @sock[pid, (int64)args->ret] = 1; }
+}
+tracepoint:syscalls:sys_enter_close /@sock[pid, (int64)args->fd]/ {
+  delete(@sock[pid, (int64)args->fd]);
+}
+
+tracepoint:syscalls:sys_enter_write /@sock[pid, (int64)args->fd]/ {
+  @wfd[tid] = args->fd;
+}
+tracepoint:syscalls:sys_exit_write /@wfd[tid]/ {
+  if (args->ret > 0) { @ev[nsecs, tid] = (1, pid, (int64)@wfd[tid], args->ret, nsecs(tai)); }
+  delete(@wfd[tid]);
+}
+
+tracepoint:syscalls:sys_enter_sendto /@sock[pid, (int64)args->fd]/ {
+  @sfd[tid] = args->fd;
+}
+tracepoint:syscalls:sys_exit_sendto /@sfd[tid]/ {
+  if (args->ret > 0) { @ev[nsecs, tid] = (1, pid, (int64)@sfd[tid], args->ret, nsecs(tai)); }
+  delete(@sfd[tid]);
+}
+
+tracepoint:syscalls:sys_enter_read /@sock[pid, (int64)args->fd]/ {
+  @rfd[tid] = args->fd;
+}
+tracepoint:syscalls:sys_exit_read /@rfd[tid]/ {
+  if (args->ret > 0) { @ev[nsecs, tid] = (2, pid, (int64)@rfd[tid], args->ret, nsecs(tai)); }
+  delete(@rfd[tid]);
+}
+
+tracepoint:syscalls:sys_enter_recvfrom /@sock[pid, (int64)args->fd]/ {
+  @rrfd[tid] = args->fd;
+}
+tracepoint:syscalls:sys_exit_recvfrom /@rrfd[tid]/ {
+  if (args->ret > 0) { @ev[nsecs, tid] = (2, pid, (int64)@rrfd[tid], args->ret, nsecs(tai)); }
+  delete(@rrfd[tid]);
+}

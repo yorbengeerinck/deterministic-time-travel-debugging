@@ -1,0 +1,19 @@
+Attaching 13 probes...
+
+
+@ev[604475312396, 4027]: (send, 4027, 3, 14, perl bericht 0)
+@ev[604475330610, 4027]: (send, 4027, 3, 14, perl bericht 1)
+@ev[604475335790, 4027]: (send, 4027, 3, 14, perl bericht 2)
+@ev[604475342592, 4027]: (send, 4027, 3, 200, xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx)
+@gp[604475002052, 4027]: (4027, 4027)
+
+
+
+
+
+@tai[604475312396, 4027]: 1796424057676206517
+@tai[604475330610, 4027]: 1796424057676224731
+@tai[604475335790, 4027]: 1796424057676229901
+@tai[604475342592, 4027]: 1796424057676236703
+
+

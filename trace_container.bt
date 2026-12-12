@@ -1,0 +1,36 @@
+// uprobes op libc voor alle testdiensten: Python (python3), C-server (tsrv), C-client (tcli).
+// Keys zijn (nsecs, tid); send/recv/getpid worden bij terugkeer gemeten (retval).
+// Draai met: sudo bpftrace trace.bt   (zie run_uprobe_poc.sh)
+
+uprobe:/proc/1024/root/usr/lib/x86_64-linux-gnu/libc.so.6:send /comm == "python3" || comm == "tsrv" || comm == "tcli"/ {
+  @sfd[tid] = arg0;
+  @sbuf[tid] = arg1;
+}
+uretprobe:/proc/1024/root/usr/lib/x86_64-linux-gnu/libc.so.6:send /@sbuf[tid]/ {
+  if (retval > 0) {
+    @ev[nsecs, tid] = ("send", pid, @sfd[tid], retval, str(@sbuf[tid], retval));
+  }
+  delete(@sbuf[tid]);
+  delete(@sfd[tid]);
+}
+uprobe:/proc/1024/root/usr/lib/x86_64-linux-gnu/libc.so.6:recv /comm == "python3" || comm == "tsrv" || comm == "tcli"/ {
+  @rfd[tid] = arg0;
+  @rbuf[tid] = arg1;
+}
+uretprobe:/proc/1024/root/usr/lib/x86_64-linux-gnu/libc.so.6:recv /@rbuf[tid]/ {
+  if (retval > 0) {
+    @ev[nsecs, tid] = ("recv", pid, @rfd[tid], retval, str(@rbuf[tid], retval));
+  }
+  delete(@rbuf[tid]);
+  delete(@rfd[tid]);
+}
+uretprobe:/proc/1024/root/usr/lib/x86_64-linux-gnu/libc.so.6:getpid /comm == "python3" || comm == "tsrv" || comm == "tcli"/ {
+  @gp[nsecs, tid] = (pid, retval);
+}
+uprobe:/proc/1024/root/usr/lib/x86_64-linux-gnu/libc.so.6:clock_gettime /comm == "python3" || comm == "tsrv" || comm == "tcli"/ {
+  @cts[tid] = arg1;
+}
+uretprobe:/proc/1024/root/usr/lib/x86_64-linux-gnu/libc.so.6:clock_gettime /@cts[tid]/ {
+  @clk[nsecs, tid] = (pid, *(uint64 *)(@cts[tid]), *(uint64 *)(@cts[tid] + 8));
+  delete(@cts[tid]);
+}

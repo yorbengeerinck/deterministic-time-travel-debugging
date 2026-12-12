@@ -1,0 +1,56 @@
+e1: uitgaande schrijven 50, sync (uv__read op klant) 1; orakel-labels 50
+  sync: juist 1, onbekend 49
+  verbinding: onbekend 50
+  geleerd: juist 3, onbekend 30, FOUT 17
+  fifo: juist 50
+  combi: juist 50
+
+e7: uitgaande schrijven 110, sync (uv__read op klant) 1; orakel-labels 110
+  sync: juist 1, onbekend 109
+  verbinding: onbekend 110
+  geleerd: juist 3, onbekend 85, FOUT 22
+  fifo: juist 110
+  combi: juist 110
+
+e2: uitgaande schrijven 80, sync (uv__read op klant) 0; orakel-labels 80
+  sync: onbekend 80
+  verbinding: juist 80
+  geleerd: onbekend 80
+  fifo: juist 19, FOUT 61
+  combi: juist 80
+
+e8: uitgaande schrijven 135, sync (uv__read op klant) 0; orakel-labels 135
+  sync: onbekend 135
+  verbinding: juist 135
+  geleerd: onbekend 135
+  fifo: juist 77, FOUT 58
+  combi: juist 135
+
+e3: uitgaande schrijven 79, sync (uv__read op klant) 0; orakel-labels 79
+  sync: onbekend 79
+  verbinding: onbekend 79
+  geleerd: onbekend 79
+  fifo: FOUT 60, juist 19
+  combi: FOUT 60, juist 19
+
+e5: uitgaande schrijven 75, sync (uv__read op klant) 0; orakel-labels 75
+  sync: onbekend 75
+  verbinding: onbekend 75
+  geleerd: onbekend 75
+  fifo: juist 16, FOUT 59
+  combi: juist 16, FOUT 59
+
+e6: uitgaande schrijven 135, sync (uv__read op klant) 0; orakel-labels 135
+  sync: onbekend 135
+  verbinding: onbekend 135
+  geleerd: onbekend 135
+  fifo: juist 28, FOUT 107
+  combi: juist 28, FOUT 107
+
+e4: uitgaande schrijven 78, sync (uv__read op klant) 0; orakel-labels 78
+  sync: onbekend 78
+  verbinding: onbekend 78
+  geleerd: onbekend 78
+  fifo: juist 32, FOUT 46
+  combi: juist 32, FOUT 46
+

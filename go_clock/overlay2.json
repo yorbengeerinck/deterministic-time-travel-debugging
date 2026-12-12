@@ -1,0 +1,6 @@
+{"Replace": {
+ "/usr/lib/go-1.24/src/net/http/server.go": "/root/goclock/server.go",
+ "/usr/lib/go-1.24/src/net/http/dtr_date.go": "/root/goclock/dtr_date.go",
+ "/usr/lib/go-1.24/src/time/time.go": "/root/goclock/timepkg/time.go",
+ "/usr/lib/go-1.24/src/time/dtr_clock.go": "/root/goclock/timepkg/dtr_clock.go"
+}}

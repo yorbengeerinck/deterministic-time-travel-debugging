@@ -1,0 +1,3 @@
+PIDS server=803
+PIDS client=805 threads=4
+klaar: 4 threads, 3 berichten elk

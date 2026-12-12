@@ -1,0 +1,14 @@
+NSPID server ['792']
+NSPID client0 ['793']
+NSPID client1 ['794']
+NSPID client2 ['795']
+NSPID client3 ['796']
+NSPID client4 ['797']
+NSPID client5 ['798']
+PIDS server=792 clients=793,794,795,796,797,798,799,800,801,802
+NSPID client8 ['801']
+NSPID client9 ['802']
+NSPID client7 ['800']
+NSPID client6 ['799']
+NSPID parent ['791']
+klaar: 10 clients, 3 berichten elk

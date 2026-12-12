@@ -1,0 +1,10 @@
+Attaching 2 probes...
+klaar: 5 berichten verstuusend pid=16691 fd=5 len=9
+send pid=16691 fd=5 len=9
+send pid=16691 fd=5 len=9
+send pid=16691 fd=5 len=9
+totaal send-events: @sends: 5
+
+
+@sends: 5
+--- klaar, uitvoer staat in uprobe_log.txt
