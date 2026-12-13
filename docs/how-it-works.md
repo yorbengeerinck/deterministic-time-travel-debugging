@@ -651,7 +651,7 @@ passes is impossible to miss:
 | Replay with more requests than recorded | the overlay panics |
 | A modified service (stock minus 2 instead of minus 1) | the first difference is shown at `SET stock` |
 
-Unit tests (after `sh flatten.sh`, in `_flat`: `python -m unittest test_replay test_dtr test_bg`): the record parser, conversation building, labels,
+Unit tests (from the root: `python -m unittest discover -s tests -t .`): the record parser, conversation building, labels,
 ownership, clock slots, the Sequencer, the coordinator, turn ordering and the simulator.
 
 End-to-end regression (`integrations/go_clock/bg/regress_all.sh`, on a test machine with the recorder): proofs of concept for the

@@ -150,7 +150,7 @@ seed and code give exactly the same trace.
 | `experiments/uring_check.py`, `experiments/uring_ext_check.py` | io_uring RECV/SEND, accept, connect, multishot, buffer groups |
 | `experiments/names_check.py` | `-p` (exact and with `*`), default list, too long a name refused |
 | `experiments/clock_check.py` | Clock per thread and per child process, recording and replaying reads, OpenSSL left out |
-| `tests/test_replay.py`, `tests/test_dtr.py`, `tests/test_bg.py` | Unit tests (`sh flatten.sh && cd _flat && python -m unittest test_replay test_dtr test_bg`) |
+| `tests/test_replay.py`, `tests/test_dtr.py`, `tests/test_bg.py` | Unit tests (`python -m unittest discover -s tests -t .`) |
 | `integrations/go_clock/bg/regress_all.sh` | End-to-end regression with the recorder (on a Linux test machine) |
 
 ## 10. Test services and scripts

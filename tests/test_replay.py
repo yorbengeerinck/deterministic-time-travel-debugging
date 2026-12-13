@@ -9,7 +9,8 @@ from bpf_to_trace import app_pids, parse
 from dtr import load, replay, trace_hash
 from trace_player import build
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+# testdata (opnamen, uprobe-uitvoer) staat in data/
+HERE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
 
 # Two clients (pid 100 and 101, tid 100/101), one server (pid 200, tid 200).
 BPF = """Attaching 4 probes...

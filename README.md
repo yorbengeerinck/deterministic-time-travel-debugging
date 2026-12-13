@@ -7,6 +7,19 @@ changing the services. A replay tool starts the services again, plays their clie
 proxy in front of their real dependency (Redis, PostgreSQL, memcached) that only lets requests through in the
 recorded order. The interleaving that caused the bug happens again, and every answer is compared with the recording.
 
+A race between two services, recorded and replayed (from the Docker Compose demo in `demo/`):
+
+```
+sold: 20, sold-out: 10, requests: 30      (there were 10 tickets)
+
+   0.000 ms  pid 3808  GET stock
+   0.171 ms  pid 3807  GET stock      both read the same value
+   5.305 ms  pid 3808  SET stock 9
+   5.492 ms  pid 3807  SET stock 9    one sale is lost
+```
+
+The replay of that recording is identical: `CLUSTER-REPLAY IDENTICAL`.
+
 Full explanation of every mechanism: [docs/how-it-works.md](docs/how-it-works.md). Website:
 https://yorbengeerinck.github.io/deterministic-time-travel-debugging/ (built from `docs/` by GitHub Actions).
 
@@ -77,12 +90,10 @@ Recordings contain decrypted traffic. Treat them as secrets.
 | `demo/` | Docker Compose demo |
 | `docs/` | How it works, features, development log, website source |
 
-The unit tests and the experiment scripts expect all files side by side, as on the test machines. `flatten.sh` builds
-that working directory:
+The unit tests run from the repository root (`tests/__init__.py` puts the module folders on the path):
 
 ```sh
-sh flatten.sh
-cd _flat && python3 -m unittest test_replay test_dtr test_bg
+python3 -m unittest discover -s tests -t .
 ```
 
 ## License
