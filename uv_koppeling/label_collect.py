@@ -1,5 +1,5 @@
-"""Orakel: vangt de DTRTAG-labels van node_tag.js op (alleen voor de meting, niet voor de koppeling zelf).
-Gebruik: python3 label_collect.py PORT UITVOER. Schrijft elke ontvangen regel weg, in volgorde."""
+"""Oracle: collects the DTRTAG labels of node_tag.js (for the measurement only, not for the linking itself).
+Usage: python3 label_collect.py PORT OUTPUT. Writes every received line, in order."""
 import socket
 import sys
 

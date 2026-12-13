@@ -1,23 +1,22 @@
-# TLS-opname voor Go, Python asyncio en Java
+# TLS recording for Go and Python asyncio
 
-Dit zijn de hulpmiddelen en metingen voor programma's die geen libssl op de socket gebruiken. De resultaten staan in
-PUBLICATIE_PLAN.md, onder "TLS voor Go, Python asyncio en Java".
+Tools and measurements for programs that do not use libssl on the socket. Results are in
+[docs/development-log.md](../docs/development-log.md), under "TLS for Go, Python asyncio and Java". Java has its own
+agent in [tls_java_agent/](../tls_java_agent/).
 
-## Mappen
+## Folders
 
-- `go/tag/tag.go`: wrapper rond tls.Conn. Stuurt DTRTLS, DTRPLAIN R/S en DTRTAG naar de recorder, net als node_tag.js.
-  Alleen actief met TAG=1.
-- `go/svc/main.go`: race-service in Go (HTTPS naar de client, TLS naar Redis, niet-threaded).
-- `rec_go.sh`: opname plus cluster-replay plus enkele replay. `N=30 sh rec_go.sh` of `N=200 sh rec_go.sh`.
-- `py/dtrtag.py`: haakt in op asyncio.sslproto.SSLProtocol en ssl.SSLObject.read/write (klare tekst en labels).
-- `py/sitecustomize.py`: laadt dtrtag bij de opname (PYTHONPATH=py TAG=1).
-- `py/svc.py`: race-service in asyncio. Enige service-ingreep: `dtrtag.tag_request(writer)` in de handler.
-- `rec_py.sh`: opname plus replay voor asyncio. Zelfde gebruik als rec_go.sh.
-- `java/`: leeg. Java is niet gedaan (zie PUBLICATIE_PLAN.md).
+- `go/tag/tag.go`: wrapper around `tls.Conn`. Sends `DTRTLS`, `DTRPLAIN R/S` and `DTRTAG` to the recorder, like
+  `node_tag.js`. Only active with `TAG=1`.
+- `go/svc/main.go`: race service in Go (HTTPS to the client, TLS to Redis, not threaded).
+- `rec_go.sh`: recording plus cluster replay plus single-service replay. `N=30 sh rec_go.sh` or `N=200 sh rec_go.sh`.
+- `py/dtrtag.py`: hooks `asyncio.sslproto.SSLProtocol` and `ssl.SSLObject.read/write` (plaintext and labels).
+- `py/sitecustomize.py`: loads `dtrtag` when recording (`PYTHONPATH=py TAG=1`).
+- `py/svc.py`: race service in asyncio. The only change to the service: `dtrtag.tag_request(writer)` in the handler.
+- `rec_py.sh`: recording plus replay for asyncio. Same usage as `rec_go.sh`.
 
-## Gebruik
+## Usage
 
-Alles draait op de VM in /root/tls_go_java. Eigen poorten: Redis 6412 (plain) en 6413 (TLS), services 8601/8602 (Go)
-en 8611/8612 (Python). Recorder, replay en client worden gekopieerd uit /root/replay.
-Het eigen testcertificaat (certs/, met SAN) wordt aangemaakt door de scripts; Go weigert het bestand in /root/replay
-omdat dat alleen een CN heeft.
+Everything runs on a Linux test machine in `/root/tls_go_java`. Own ports: Redis 6412 (plain) and 6413 (TLS), services
+8601/8602 (Go) and 8611/8612 (Python). Recorder, replay and client are copied from `/root/replay`. The scripts create
+their own test certificate (in `certs/`, with a SAN); Go refuses a certificate that only has a CN.

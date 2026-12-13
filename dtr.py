@@ -1,8 +1,7 @@
-"""Deterministische simulator met opname, replay en time-travel.
+"""Deterministic simulator with recording, replay and time travel.
 
-Alle bronnen van niet-determinisme (virtuele klok, randomness, netwerklatentie)
-lopen via deze simulator. Zelfde seed + zelfde code = bit-voor-bit dezelfde
-trace, dus een opname is een reproduceerbare crash.
+All sources of non-determinism (virtual clock, randomness, network latency) go through this simulator.
+The same seed + the same code = bit for bit the same trace, so a recording is a reproducible crash.
 """
 import copy
 import hashlib
@@ -12,7 +11,7 @@ import random
 
 
 class DivergenceError(RuntimeError):
-    """De replay wijkt af van de opname: code of scenario is veranderd."""
+    """The replay deviates from the recording: code or scenario has changed."""
 
 
 def trace_hash(trace):
@@ -22,12 +21,12 @@ def trace_hash(trace):
 class Simulation:
     def __init__(self, seed, handlers, states, initial, latency=(1, 10), checkpoint_every=50):
         self.seed = seed
-        self.handlers = handlers          # naam -> fn(sim, naam, state, kind, payload)
-        self.init_states = states         # naam -> startstaat (dict)
-        self.initial = initial            # lijst van (tijd, node, kind, payload)
+        self.handlers = handlers          # name -> fn(sim, name, state, kind, payload)
+        self.init_states = states         # name -> initial state (dict)
+        self.initial = initial            # list of (time, node, kind, payload)
         self.latency = latency
         self.checkpoint_every = checkpoint_every
-        self.expected = None              # opname waar elke stap tegen gecontroleerd wordt
+        self.expected = None              # recording every step is checked against
         self._reset()
 
     def _reset(self):
@@ -44,20 +43,20 @@ class Simulation:
 
     # --- scheduling -----------------------------------------------------
     def _push(self, t, node, kind, payload):
-        self.seq += 1  # seq maakt de volgorde van gelijktijdige events totaal
+        self.seq += 1  # seq makes the order of simultaneous events total
         heapq.heappush(self.queue, (t, self.seq, node, kind, payload))
 
     def send(self, src, dst, body):
-        """Stuur een bericht met seedgestuurde latentie (kan dus van volgorde wisselen)."""
+        """Send a message with seeded latency (so messages can change order)."""
         lat = self.rng.randint(*self.latency)
         self._push(self.now + lat, dst, "msg", {"from": src, "body": body})
 
     def timer(self, node, delay, payload):
         self._push(self.now + delay, node, "timer", payload)
 
-    # --- uitvoering -----------------------------------------------------
+    # --- execution ------------------------------------------------------
     def forward(self):
-        """Voer precies een event uit. False als er niets meer te doen is."""
+        """Execute exactly one event. False if there is nothing left to do."""
         if not self.queue:
             return False
         t, _, node, kind, payload = heapq.heappop(self.queue)
@@ -76,12 +75,12 @@ class Simulation:
             return
         exp = self.expected[self.step - 1] if self.step <= len(self.expected) else None
         if exp != entry:
-            raise DivergenceError(f"stap {self.step}: opname {exp} maar replay {entry}")
+            raise DivergenceError(f"step {self.step}: recorded {exp} but replay {entry}")
 
     def run(self, invariant=None, max_steps=10_000):
-        """Speel vooruit tot de queue leeg is of de invariant faalt.
+        """Play forward until the queue is empty or the invariant fails.
 
-        Geeft (stap, melding) bij een schending, anders None.
+        Returns (step, message) on a violation, otherwise None.
         """
         while self.step < max_steps and self.forward():
             msg = invariant(self) if invariant else None
@@ -91,9 +90,9 @@ class Simulation:
 
     # --- time travel ----------------------------------------------------
     def goto(self, target):
-        """Zet de simulatie in de toestand na `target` stappen.
+        """Put the simulation in the state after `target` steps.
 
-        Start bij de dichtstbijzijnde checkpoint en speelt de rest opnieuw af.
+        Starts at the nearest checkpoint and replays the rest.
         """
         base = max(s for s in self.checkpoints if s <= target)
         self._restore(base)
@@ -114,7 +113,7 @@ class Simulation:
         self.trace = self.trace[:step]
 
 
-# --- opname en replay ---------------------------------------------------
+# --- recording and replay ----------------------------------------------
 def save(sim, path, scenario):
     with open(path, "w", encoding="utf-8") as f:
         json.dump({"scenario": scenario, "seed": sim.seed,
@@ -128,9 +127,9 @@ def load(path):
 
 
 def replay(sim, rec, invariant=None):
-    """Speel de simulatie opnieuw af en controleer elke stap tegen de opname."""
+    """Run the simulation again and check every step against the recording."""
     sim.expected = rec["trace"]
     hit = sim.run(invariant)
     if len(sim.trace) != len(rec["trace"]):
-        raise DivergenceError(f"opname heeft {len(rec['trace'])} stappen, replay {len(sim.trace)}")
+        raise DivergenceError(f"recording has {len(rec['trace'])} steps, replay {len(sim.trace)}")
     return hit

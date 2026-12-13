@@ -1,6 +1,6 @@
-"""Client voor de service-meting: N verzoeken, elk op een nieuwe verbinding. Print de totale tijd in ms.
+"""Client for the service measurement: N requests, each on a new connection. Prints the total time in ms.
 
-Gebruik: python3 bench_http.py HOST PORT N
+Usage: python3 bench_http.py HOST PORT N
 """
 import http.client
 import sys

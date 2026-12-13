@@ -1,10 +1,10 @@
-// uv_probe.bt: libuv-tap zonder instrumentatie in de app.
-// Offsets gelden voor libuv 1.50.0-2 (Debian trixie), gevonden met de dbgsym-DWARF (zie PUBLICATIE_PLAN.md).
+// uv_probe.bt: libuv tap without instrumentation in the app.
+// Offsets are for libuv 1.50.0-2 (Debian trixie), found with the dbgsym DWARF (see docs/development-log.md).
 //   uv__read      0x1bfb0  (arg0 = uv_stream_t*)  -> leesbericht van die socket loopt nu
 //   uv_write2     0x1d740  (arg1 = uv_stream_t*, arg2 = uv_buf_t*)
 //   uv_try_write  0x1da90  (arg0 = uv_stream_t*, arg1 = uv_buf_t*)  -> node probeert eerst synchroon
 // fd staat op offset 184 in uv_stream_t (uv__io_t.fd, zie uv_stream_t-layout in libuv 1.50).
-// Gebruik: bpftrace uv_probe.bt   (alleen processen met comm "node" worden getoond)
+// Usage: bpftrace uv_probe.bt   (only processes with comm "node" are shown)
 
 uprobe:/usr/lib/x86_64-linux-gnu/libuv.so.1.0.0:0x1bfb0
 /comm == "node"/

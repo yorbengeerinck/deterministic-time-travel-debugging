@@ -1,7 +1,7 @@
-// Taal-onafhankelijke tracer op syscall-niveau (kernel-tracepoints, geen libc-uprobes).
-// Nodig voor Go (roept de kernel direct aan) en Node (libuv gebruikt write/read).
-// Socket-fd's worden bijgehouden per (pid, fd) via socket/accept; alleen die fd's worden gelogd,
-// zodat bestandslezingen (bv. JVM of Node die modules laden) en stdout buiten beeld blijven.
+// Language independent tracer at syscall level (kernel tracepoints, no libc uprobes).
+// Needed for Go (calls the kernel directly) and Node (libuv uses write/read).
+// Socket fds are tracked per (pid, fd) through socket/accept; only those fds are logged,
+// so that file reads (e.g. JVM or Node loading modules) and stdout stay out of view.
 // Draai met: sudo bpftrace trace_sys.bt
 
 tracepoint:syscalls:sys_exit_socket /comm == "node" || comm == "tgo" || comm == "tgoc" || comm == "java" || comm == "ruby" || comm == "php" || comm == "python3" || comm == "perl" || comm == "tsrv" || comm == "tcli"/ {
@@ -14,7 +14,7 @@ tracepoint:syscalls:sys_exit_accept /comm == "node" || comm == "tgo" || comm == 
   if (args->ret >= 0) { @sock[pid, (int64)args->ret] = 1; }
 }
 
-// close: een fd-nummer kan daarna voor een bestand worden hergebruikt, dus uit de socket-tabel halen
+// close: an fd number can be reused for a file afterwards, so take it out of the socket table
 tracepoint:syscalls:sys_enter_close /(comm == "node" || comm == "tgo" || comm == "tgoc" || comm == "java" || comm == "ruby" || comm == "php" || comm == "python3" || comm == "perl" || comm == "tsrv" || comm == "tcli") && @sock[pid, (int64)args->fd]/ {
   delete(@sock[pid, (int64)args->fd]);
 }
@@ -59,7 +59,7 @@ tracepoint:syscalls:sys_exit_recvfrom /@rbuf[tid]/ {
   delete(@rfd[tid]);
 }
 
-// getpid-syscall: het antwoord is de pid in de namespace van het proces zelf (= app-pid)
+// getpid syscall: the answer is the pid in the namespace of the process itself (= app pid)
 tracepoint:syscalls:sys_exit_getpid /comm == "node" || comm == "tgo" || comm == "tgoc" || comm == "java" || comm == "ruby" || comm == "php" || comm == "python3" || comm == "perl" || comm == "tsrv" || comm == "tcli"/ {
   @gp[nsecs, tid] = (pid, args->ret);
 }

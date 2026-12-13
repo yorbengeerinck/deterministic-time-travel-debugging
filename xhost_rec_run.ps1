@@ -2,7 +2,7 @@
 # Resultaten: rec_<taal>_164.bin (client) en rec_<taal>_163.bin (server).
 $ErrorActionPreference = "Continue"
 $k = "$env:USERPROFILE\.ssh\tracekey"
-$proj = "C:\Users\yorbe\Desktop\Deterministische Time-Travel Debugging voor Gedistribueerde Systemen"
+$proj = "$PSScriptRoot"
 $srvIp = "172.16.120.163"; $cliIp = "172.16.120.164"
 $o = @("-o", "StrictHostKeyChecking=no", "-i", $k)
 

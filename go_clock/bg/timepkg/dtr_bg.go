@@ -2,14 +2,14 @@ package time
 
 import "syscall"
 
-// Achtergrond-goroutines (geen verbinding). Elke goroutine die DtrBindBg(id) aanroept, krijgt een eigen klokstroom:
-// de k-de klokaanroep van die goroutine hoort bij waarde k (volgorde binnen de goroutine, niet over goroutines heen).
-//   - opname via de recorder (DTR_TAG_ADDR gezet, zoals bij verbindingen): elke waarde gaat als UDP-bericht
-//     "DTRCLK bg<id> <sec> <nsec> <mono>" naar de recorder. replay.py zet die om in de klokstroom bg<id>.
-//   - opname zonder recorder (DTR_BG_DIR + DTR_BG_MODE=rec, de PoC): 24 bytes per waarde achter <DTR_BG_DIR>/bg<id>.
-//   - replay (DTR_BG_DIR, DTR_BG_MODE niet rec): de waarden komen uit <DTR_BG_DIR>/bg<id>, in volgorde.
-// De volgorde tussen goroutines en verbindingen staat in dtr_order.go.
-// Uitputting van de klokstroom geeft een panic (zie dtrNowBg).
+// Background goroutines (no connection). Every goroutine that calls DtrBindBg(id) gets its own clock stream: the
+// k-th clock call of that goroutine belongs to value k (order within the goroutine, not across goroutines).
+//   - recording through the recorder (DTR_TAG_ADDR set, as with connections): every value goes as the UDP message
+//     "DTRCLK bg<id> <sec> <nsec> <mono>" to the recorder. replay.py turns it into the clock stream bg<id>.
+//   - recording without recorder (DTR_BG_DIR + DTR_BG_MODE=rec, the PoC): 24 bytes per value appended to <DTR_BG_DIR>/bg<id>.
+//   - replay (DTR_BG_DIR, DTR_BG_MODE not rec): the values come from <DTR_BG_DIR>/bg<id>, in order.
+// The order between goroutines and connections is in dtr_order.go.
+// Running out of the clock stream panics (see dtrNowBg).
 
 var (
 	dtrBgInit bool
@@ -17,7 +17,7 @@ var (
 	dtrBgRec  bool
 )
 
-// dtrBgEnv leest de omgeving eenmaal. Aanroeper houdt het slot vast.
+// dtrBgEnv reads the environment once. The caller holds the lock.
 func dtrBgEnv() {
 	if dtrBgInit {
 		return
@@ -31,7 +31,7 @@ func dtrBgEnv() {
 	}
 }
 
-// DtrBindBg wordt in de achtergrond-goroutine zelf aangeroepen, vóór de eerste klokaanroep.
+// DtrBindBg is called in the background goroutine itself, before the first clock call.
 func DtrBindBg(id int) {
 	dtrInitOnce()
 	dtrAcquire()
@@ -70,14 +70,14 @@ func dtrReadAll(path string) []byte {
 	return raw
 }
 
-// dtrSendMsg: een UDP-bericht naar de recorder (zelfde kanaal als DTRCLK van verbindingen).
+// dtrSendMsg: a UDP message to the recorder (same channel as DTRCLK of connections).
 func dtrSendMsg(msg string) {
 	syscall.Sendto(dtrUDP, []byte(msg), 0, &dtrAddr)
 }
 
-// dtrNowBg: aanroep binnen het slot (vanuit dtrNow).
+// dtrNowBg: call inside the lock (from dtrNow).
 func dtrNowBg(c *dtrConn) (int64, int32, int64) {
-	if dtrRec { // opname via de recorder
+	if dtrRec { // recording through the recorder
 		s, n, m := runtimeNow()
 		dtrSendMsg("DTRCLK bg" + dtrItoa(int64(c.port)) + " " + dtrItoa(s) + " " + dtrItoa(int64(n)) + " " + dtrItoa(m) + "\n")
 		return s, n, m
@@ -104,17 +104,17 @@ func dtrNowBg(c *dtrConn) (int64, int32, int64) {
 		c.loaded = true
 	}
 	if c.pos+3 > len(c.vals) {
-		// De replay klokt meer dan de opname: de app wijkt af van de opname. Stil doorgaan met de echte klok
-		// zou de fout verbergen.
-		panic("dtr_bg: klokstroom van bg " + dtrItoa(int64(c.port)) + " uitgeput (replay divergeert van opname)")
+		// The replay reads the clock more often than the recording: the application diverges from the recording.
+		// Silently continuing with the real clock would hide the error.
+		panic("dtr_bg: clock stream of bg " + dtrItoa(int64(c.port)) + " exhausted (replay diverges from recording)")
 	}
 	s, n, m := c.vals[c.pos], c.vals[c.pos+1], c.vals[c.pos+2]
 	c.pos += 3
 	return s, int32(n), m
 }
 
-// dtrReadIdx: het volgnummer van de verbinding met deze replay-clientpoort (<slot>/<port>.idx), -1 als er geen is.
-// Aanroeper houdt het slot vast.
+// dtrReadIdx: the number of the connection with this replay client port (<slot>/<port>.idx), -1 if there is none.
+// The caller holds the lock.
 func dtrReadIdx(port int) int {
 	if dtrSlot == "" {
 		return -1

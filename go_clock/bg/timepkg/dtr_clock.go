@@ -6,25 +6,25 @@ import (
 	"syscall"
 )
 
-// Overlay voor het time-pakket (go build -overlay). Vervangt de klok in Now().
+// Overlay for package time (go build -overlay). Replaces the clock in Now().
 //
-// Alleen aanroepen vanuit de app (functies waarvan de naam met dtrPkg begint) tellen mee. Elke goroutine die een
-// verbinding bedient, koppelt zich via DtrBindConn (net/http overlay) aan die verbinding. De klokwaarden horen dus
-// bij een verbinding, niet bij de volgorde over goroutines heen:
-//   - opname (DTR_TAG_ADDR gezet): elke aanroep wordt als UDP-bericht "DTRCLK <fd> <sec> <nsec> <mono>" naar de
-//     kernel-recorder gestuurd. sessions_of in replay.py hangt ze aan de verbinding met die fd.
-//   - replay (DTR_CLOCK_SLOT_DIR gezet): per verbinding staan de opgenomen waarden in <dir>/<clientpoort> (ClockSlots
-//     in replay.py). Bij het binden van de verbinding wordt dat bestand gelezen, en elke aanroep krijgt de volgende.
-// Buiten een verbinding, en voor de stdlib, blijft de echte klok.
+// Only calls from the application (functions whose name starts with dtrPkg) count. Every goroutine that serves a
+// connection binds itself to it with DtrBindConn (net/http overlay). Clock values therefore belong to a connection,
+// not to an order across goroutines:
+//   - recording (DTR_TAG_ADDR set): every call is sent to the kernel recorder as the UDP message
+//     "DTRCLK <fd> <sec> <nsec> <mono>". sessions_of in replay.py attaches them to the connection with that fd.
+//   - replay (DTR_CLOCK_SLOT_DIR set): per connection the recorded values are in <dir>/<client port> (ClockSlots
+//     in replay.py). The file is read when the connection is bound, and every call gets the next value.
+// Outside a connection, and for the standard library, the real clock is used.
 
 type dtrConn struct {
 	port, fd int
 	vals     []int64 // replay: triples sec, nsec, mono
 	pos      int
 	loaded   bool
-	bg       bool // achtergrond-goroutine (dtr_bg.go): port is dan het bg-id, geen verbinding
-	wfd      int  // bg-opname: bestand met de klokwaarden van deze goroutine
-	idx      int  // replay: volgnummer van de verbinding (<slot>/<port>.idx), voor de beurt-id van DtrSyncAuto
+	bg       bool // background goroutine (dtr_bg.go): port is then the bg id, not a connection
+	wfd      int  // bg recording: file with the clock values of this goroutine
+	idx      int  // replay: number of the connection (<slot>/<port>.idx), for the turn id of DtrSyncAuto
 	idxOK    bool
 }
 
@@ -35,7 +35,7 @@ var (
 	dtrSlot   string
 	dtrUDP    = -1
 	dtrAddr   syscall.SockaddrInet4
-	dtrConns  = map[int64]*dtrConn{} // goroutine-id -> verbinding
+	dtrConns  = map[int64]*dtrConn{} // goroutine id -> connection
 	dtrPkg    = "main."
 )
 
@@ -78,7 +78,7 @@ func dtrDec(b []byte) int64 {
 	return int64(v)
 }
 
-// dtrInitOnce: omgeving lezen (eenmaal). Houdt het slot niet vast; aanroeper moet dat ook niet doen.
+// dtrInitOnce: read the environment (once). Does not keep the lock; the caller must not hold it either.
 func dtrInitOnce() {
 	dtrAcquire()
 	defer dtrRelease()
@@ -93,7 +93,7 @@ func dtrInitOnce() {
 		dtrSlot = s
 	}
 	if addr, ok := syscall.Getenv("DTR_TAG_ADDR"); ok && addr != "" && dtrSlot == "" {
-		// "a.b.c.d:poort"
+		// "a.b.c.d:port"
 		var ip [4]byte
 		val, idx, port := 0, 0, 0
 		i := 0
@@ -122,12 +122,12 @@ func dtrInitOnce() {
 	}
 }
 
-// dtrGoid: het goroutine-id van de huidige goroutine.
+// dtrGoid: the goroutine id of the current goroutine.
 func dtrGoid() int64 {
-	return runtime.DtrGoid() // runtime-overlay (runtimepkg/dtr_goid.go); runtime.Stack was ongeveer 1 µs per aanroep
+	return runtime.DtrGoid() // runtime overlay (runtimepkg/dtr_goid.go); runtime.Stack cost about 1 us per call
 }
 
-// DtrBindConn wordt door net/http aangeroepen als een verbinding wordt bediend (in die goroutine).
+// DtrBindConn is called by net/http when a connection is served (in that goroutine).
 func DtrBindConn(port, fd int) {
 	dtrInitOnce()
 	dtrAcquire()
@@ -135,14 +135,14 @@ func DtrBindConn(port, fd int) {
 	dtrRelease()
 }
 
-// DtrUnbindConn wordt aangeroepen als de goroutine de verbinding afsluit (net/http, aan het eind van conn.serve).
+// DtrUnbindConn is called when the goroutine closes the connection (net/http, at the end of conn.serve).
 func DtrUnbindConn() {
 	dtrAcquire()
 	delete(dtrConns, dtrGoid())
 	dtrRelease()
 }
 
-// dtrAppCaller: is de eerste aanroeper buiten package time een app-functie (naam begint met dtrPkg)?
+// dtrAppCaller: is the first caller outside package time an application function (name starts with dtrPkg)?
 func dtrAppCaller() bool {
 	pcs := make([]uintptr, 16)
 	n := runtime.Callers(3, pcs)
@@ -189,10 +189,10 @@ func dtrSend(fd int, s int64, n int32, m int64) {
 	syscall.Sendto(dtrUDP, msg, 0, &dtrAddr)
 }
 
-// dtrNow vervangt runtimeNow in Now().
+// dtrNow replaces runtimeNow in Now().
 func dtrNow() (int64, int32, int64) {
-	// Eerst de binding opzoeken (goroutine-id): een niet-gebonden goroutine krijgt de echte klok, en dan is de
-	// (duurdere) controle op de aanroeper niet nodig. Dat scheelt de kosten van dtrAppCaller bij elke andere aanroep.
+	// Look the binding up first (goroutine id): an unbound goroutine gets the real clock, and then the (more
+	// expensive) caller check is not needed. That saves the cost of dtrAppCaller on every other call.
 	dtrInitOnce()
 	dtrAcquire()
 	defer dtrRelease()

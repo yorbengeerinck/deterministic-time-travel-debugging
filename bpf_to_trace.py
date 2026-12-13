@@ -1,12 +1,12 @@
-"""Zet bpftrace-uitvoer om naar een dtr-opname met een gedeelde tijdlijn.
+"""Turn bpftrace output into a dtr recording with a shared timeline.
 
-Leest uprobe_bpf.txt en schrijft opname_echt.json in het dtr-formaat.
-- Maps @ev en @clk hebben sleutel (nsecs, tid).
-- Identiteit van een proces is de pid die bpftrace ziet (host-niveau, uniek op de kernel).
-  Binnen een container of pid-namespace is de app-pid vaak anders (bv. 1); die staat in
-  payload["apppid"], afkomstig uit de @gp-map (getpid() van het proces zelf).
-- Rollen komen uit de events: wie send doet is client, wie recv doet is server.
-- Regels die niet te parsen zijn of een pid zonder @gp-koppeling geven een fout.
+Reads uprobe_bpf.txt and writes opname_echt.json in the dtr format.
+- Maps @ev and @clk have the key (nsecs, tid).
+- The identity of a process is the pid bpftrace sees (host level, unique on the kernel).
+  Inside a container or pid namespace the app pid is often different (e.g. 1); it is in
+  payload["apppid"], taken from the @gp map (getpid() of the process itself).
+- Roles come from the events: who sends is client, who receives is server.
+- Lines that cannot be parsed or a pid without @gp link raise an error.
 """
 import json
 import re
@@ -18,18 +18,18 @@ LINE = re.compile(r"^@(ev|clk)\[(\d+), (\d+)\]: \((.*)\)$", re.S)
 GP = re.compile(r"^@gp\[(\d+), (\d+)\]: \((\d+), (\d+)\)$", re.S)
 
 
-RECORD_START = re.compile(r"(?m)^(?=@\w+\[)")  # elke map begint een record; onbekende maps (@sock) worden overgeslagen
+RECORD_START = re.compile(r"(?m)^(?=@\w+\[)")  # every map starts a record; unknown maps (@sock) are skipped
 
 
 TAI = re.compile(r"^@tai\[(\d+), (\d+)\]: (\d+)$")
 
 
 def parse(bpf_text):
-    entries = {}  # (map, t, tid) -> body; bpftrace print elke map dubbel
-    apppid = {}   # bpftrace-pid -> app-pid (getpid() van het proces)
-    tai = {}      # (t, tid) -> TAI-tijd (NTP-gesynchroniseerd, vergelijkbaar tussen hosts)
-    # Een record begint bij een regel die met @ev[, @clk[ of @gp[ begint. Ruwe bytes in de inhoud
-    # (bv. DNS) kunnen een newline bevatten; daarom splitsen we op records, niet op regels.
+    entries = {}  # (map, t, tid) -> body; bpftrace prints every map twice
+    apppid = {}   # bpftrace pid -> app pid (getpid() of the process)
+    tai = {}      # (t, tid) -> TAI time (NTP synchronised, comparable between hosts)
+    # A record starts at a line beginning with @ev[, @clk[ or @gp[. Raw bytes in the content
+    # (e.g. DNS) can contain a newline; so we split on records, not on lines.
     for record in RECORD_START.split(bpf_text):
         record = record.strip()
         if not record:
@@ -47,16 +47,16 @@ def parse(bpf_text):
             apppid[bpf_pid] = app
             continue
         if not record.startswith(("@ev[", "@clk[")):
-            continue  # kopregel van bpftrace of een lege regel
+            continue  # header line of bpftrace or an empty line
         hit = LINE.match(record)
         if not hit:
-            raise ValueError(f"onleesbaar bpftrace-record: {record[:80]!r}")
+            raise ValueError(f"unreadable bpftrace record: {record[:80]!r}")
         mapname, t, tid, body = hit.groups()
         entries[(mapname, int(t), int(tid))] = body
 
     def app_of(bpf_pid):
         if bpf_pid not in apppid:
-            raise ValueError(f"pid {bpf_pid} heeft geen @gp-koppeling")
+            raise ValueError(f"pid {bpf_pid} has no @gp link")
         return apppid[bpf_pid]
 
     ev_rows, clk_rows = [], []
@@ -66,7 +66,7 @@ def parse(bpf_text):
             length = int(length)
             payload = {"pid": pid, "apppid": app_of(pid), "tid": int(tid), "fd": int(fd),
                        "len": length, "data": data,
-                       "truncated": len(data.encode()) < length}  # str() knipt af op 64 bytes
+                       "truncated": len(data.encode()) < length}  # str() cuts off at 64 bytes
             if (int(t), int(tid)) in tai:
                 payload["tai"] = tai[(int(t), int(tid))]
             ev_rows.append((t, tid, pid, kind, payload))
@@ -91,7 +91,7 @@ def parse(bpf_text):
 
 
 def app_pids(app_text):
-    """Pids zoals de testservice ze zelf meldt."""
+    """Pids as the test service reports them itself."""
     m = re.search(r"PIDS server=(\d+) clients=([\d,]+)", app_text)
     if not m:
         return None
@@ -105,10 +105,10 @@ def save_trace(trace, path, scenario):
 
 
 if __name__ == "__main__":
-    # gebruik: python3 bpf_to_trace.py [bpf-uitvoer] [opname.json]
+    # usage: python3 bpf_to_trace.py [bpf output] [recording.json]
     bpf_in = sys.argv[1] if len(sys.argv) > 1 else "uprobe_bpf.txt"
     json_out = sys.argv[2] if len(sys.argv) > 2 else "opname_echt.json"
-    # errors="replace": ruwe bytes (bv. DNS-queries van een container) mogen de parser niet stoppen
+    # errors="replace": raw bytes (e.g. DNS queries of a container) must not stop the parser
     with open(bpf_in, encoding="utf-8", errors="replace") as f:
         trace = parse(f.read())
     save_trace(trace, json_out, scenario="tcp-echt")
@@ -118,4 +118,4 @@ if __name__ == "__main__":
     for (node, kind), n in sorted(counts.items()):
         print(f"{node:7} {kind:6} {n}")
     truncated = sum(1 for e in trace if e["payload"].get("truncated"))
-    print(f"totaal {len(trace)} events, {truncated} afgekapte inhouden, geschreven naar {json_out}")
+    print(f"total {len(trace)} events, {truncated} truncated contents, written to {json_out}")

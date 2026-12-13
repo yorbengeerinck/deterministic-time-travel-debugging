@@ -1,4 +1,4 @@
-// Zelfde race als race_app.js, maar met Express als webframework. Gebruik: node race_express.js PORT
+// Same race as race_app.js, but with Express as web framework. Usage: node race_express.js PORT
 // Vereist: express in express_app/node_modules (npm install express@4 in express_app/).
 "use strict";
 const express = require("./express_app/node_modules/express");
@@ -31,7 +31,7 @@ async function buy({ cmd }) {
   const r = await cmd("GET", "stock");
   const stock = r.startsWith("$-1") ? 0 : Number(r.split("\r\n")[1]);
   if (stock <= 0) return "sold-out";
-  await new Promise((ok) => setTimeout(ok, 5)); // bewust venster: de andere service leest nu dezelfde waarde
+  await new Promise((ok) => setTimeout(ok, 5)); // deliberate window: the other service now reads the same value
   await cmd("SET", "stock", stock - 1);
   return "ok";
 }

@@ -1,13 +1,13 @@
-// Zelfde race als race_app.js, maar de Redis-verbinding gaat over TLS (tls.connect).
-// Gebruik: REDIS_PORT=6393 REDIS_CA=ca.crt node race_redis_tls.js PORT
+// Same race as race_app.js, but the Redis connection goes over TLS (tls.connect).
+// Usage: REDIS_PORT=6393 REDIS_CA=ca.crt node race_redis_tls.js PORT
 "use strict";
 const http = require("http");
 const tls = require("tls");
 const net = require("net");
 
 function connect() {
-  // REDIS_CA: het (zelfondertekende) testcertificaat van de Redis-server; de verificatie blijft aan.
-  // DEP_PLAIN=1: klare tekst (bij de replay: de stub spreekt al ontsleutelde data, de service hoeft geen TLS).
+  // REDIS_CA: the (self-signed) test certificate of the Redis server; verification stays on.
+  // DEP_PLAIN=1: plaintext (during replay: the stub already speaks decrypted data, the service needs no TLS).
   const opts = { host: process.env.REDIS_HOST || "127.0.0.1", port: Number(process.env.REDIS_PORT || 6393) };
   const sock = process.env.DEP_PLAIN === "1" ? net.connect(opts)
     : tls.connect({ ...opts, servername: "localhost", ca: require("fs").readFileSync(process.env.REDIS_CA) });

@@ -1,4 +1,4 @@
-// Zelfde race als race_app.py, in C (rauwe RESP). Bouwen: gcc -O2 -o tcli race_app.c ; gebruik: ./tcli PORT
+// Same race as race_app.py, in C (raw RESP). Build: gcc -O2 -o tcli race_app.c ; usage: ./tcli PORT
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <pthread.h>
@@ -20,7 +20,7 @@ static struct sockaddr_in addr(const char *host, int port)
 	return a;
 }
 
-// Stuur een commando en geef het antwoord terug als getal (0 bij +OK of $-1).
+// Send a command and return the answer as a number (0 on +OK or $-1).
 static int cmd(int redis, const char *request)
 {
 	char buf[256];
@@ -63,7 +63,7 @@ static void handle(int c, int redis)
 	int stock = cmd(redis, "*2\r\n$3\r\nGET\r\n$5\r\nstock\r\n");
 	const char *body = "sold-out";
 	if (stock > 0) {
-		usleep(5000); // bewust venster: de andere service leest nu dezelfde waarde
+		usleep(5000); // deliberate window: the other service now reads the same value
 		int len = snprintf(num, sizeof(num), "%d", stock - 1);
 		snprintf(set, sizeof(set), "*3\r\n$3\r\nSET\r\n$5\r\nstock\r\n$%d\r\n%s\r\n", len, num);
 		cmd(redis, set);
@@ -80,7 +80,7 @@ static void handle(int c, int redis)
 	close(c);
 }
 
-// THREADED: een thread per verzoek, elk met zijn eigen Redis-verbinding
+// THREADED: a thread per request, each with its own Redis connection
 static void *worker(void *arg)
 {
 	int redis = connect_redis();
@@ -100,7 +100,7 @@ int main(int argc, char **argv)
 	setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
 	if (bind(s, (struct sockaddr *)&me, sizeof(me)) || listen(s, 64))
 		die("listen");
-	for (;;) { // zonder THREADED: één verzoek tegelijk, de race zit tussen A en B
+	for (;;) { // without THREADED: one request at a time, the race is between A and B
 		int c = accept(s, 0, 0);
 		if (c < 0)
 			continue;

@@ -1,5 +1,5 @@
-// Microbenchmark: kosten van time.Now() per aanroep, met en zonder de klok-overlay.
-// BENCH_N aanroepen in een goroutine; BENCH_BIND=1 koppelt de goroutine als achtergrond-goroutine (alleen dtr-build).
+// Microbenchmark: cost of time.Now() per call, with and without the clock overlay.
+// BENCH_N calls in one goroutine; BENCH_BIND=1 binds the goroutine as background goroutine (dtr build only).
 package main
 
 import (

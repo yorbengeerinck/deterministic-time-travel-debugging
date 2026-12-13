@@ -1,5 +1,5 @@
 // Stap 1 connect: de client maakt de socket en verbindt via io_uring (IORING_OP_SOCKET en IORING_OP_CONNECT),
-// stuurt en leest via io_uring. Gebruik: ./uring_ext_con PORT
+// sends and reads through io_uring. Usage: ./uring_ext_con PORT
 // (bouwen: gcc -O2 -Wall -o uring_ext_con uring_ext_con.c -luring)
 #include <arpa/inet.h>
 #include <liburing.h>

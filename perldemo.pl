@@ -16,7 +16,7 @@ if ($mode eq 'server') {
     $| = 1;
     for (1 .. $n) {
         my $c = $l->accept or die "accept: $!";
-        # pid ná accept: de tracer is dan al actief (anders ontbreekt de @gp-koppeling)
+        # pid after accept: the tracer is then already active (otherwise the @gp link is missing)
         print "PIDS server-accepted=$$\n" if $_ == 1;
         my $buf;
         while (defined(recv($c, $buf, 1024, 0)) && length($buf)) { }
@@ -25,7 +25,7 @@ if ($mode eq 'server') {
     close $l;
 }
 elsif ($mode eq 'client') {
-    my $msgs = $n;   # 3e argument = aantal berichten
+    my $msgs = $n;   # 3e argument = aantal messages
     my $s = IO::Socket::INET->new(PeerAddr => $host, PeerPort => $port, Proto => 'tcp')
         or die "connect: $!";
     print "PIDS client=$$\n";
@@ -35,8 +35,8 @@ elsif ($mode eq 'client') {
     }
     send($s, 'x' x 200, 0);
     close $s;
-    print "klaar: 1 client, $msgs berichten\n";
+    print "done: 1 client, $msgs messages\n";
 }
 else {
-    die "gebruik: perldemo.pl server PORT CONNS | client PORT MSGS HOST\n";
+    die "usage: perldemo.pl server PORT CONNS | client PORT MSGS HOST\n";
 }

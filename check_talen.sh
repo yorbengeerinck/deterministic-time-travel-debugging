@@ -1,6 +1,6 @@
 #!/bin/bash
-# Lokale controle van de nieuwe diensten (Node, Go, Java): server + client in twee containers.
-# Geen root nodig; bpftrace komt later.
+# Local check of the new services (Node, Go, Java): server and client in two containers.
+# No root needed; bpftrace comes later.
 set -u
 cd "$(dirname "$0")"
 IMG=ubuntu-multi:24.04

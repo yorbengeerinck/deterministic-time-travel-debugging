@@ -1,5 +1,5 @@
-// Splitsing: alleen de probes, de code draait nooit (predicaat is altijd onwaar).
-// Meet de kost van het koppelen en aanroepen van de tracepoints, zonder enige map-actie.
+// Split: only the probes, the code never runs (the predicate is always false).
+// Measures the cost of attaching and calling the tracepoints, without any map action.
 tracepoint:syscalls:sys_enter_write /0/ { }
 tracepoint:syscalls:sys_exit_write /0/ { }
 tracepoint:syscalls:sys_enter_sendto /0/ { }

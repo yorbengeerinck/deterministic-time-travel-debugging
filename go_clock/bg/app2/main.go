@@ -1,8 +1,8 @@
-// Proof of concept 2: twee achtergrond-goroutines die samen een gedeelde lijst vullen (id + tijd), plus een handler
-// die een hash van die lijst teruggeeft. De volgorde waarin de goroutines in de lijst komen, is gedeelde state:
-// die moet bij replay gelijk zijn. Elke gedeelde stap gaat via syncPoint (time.DtrSync = globale volgorde).
+// Proof of concept 2: two background goroutines that fill a shared list (id + time), plus a handler that returns a
+// hash of that list. The order in which the goroutines end up in the list is shared state: it must be the same during
+// replay. Every shared step goes through syncPoint (time.DtrSync = global order).
 //
-// Opname:  DTR_BG_DIR=rec DTR_BG_MODE=rec DTR_ORDER_FILE=rec/order.bin ./app2_dtr PORT
+// Recording:  DTR_BG_DIR=rec DTR_BG_MODE=rec DTR_ORDER_FILE=rec/order.bin ./app2_dtr PORT
 // Replay:  DTR_BG_DIR=rec DTR_ORDER_FILE=rec/order.bin ./app2_dtr PORT
 package main
 
@@ -47,10 +47,10 @@ func bg(id, n int, sleep time.Duration) {
 	}
 }
 
-// Elk verzoek draagt een vaste sleutel in X-Req (de volgnummer van de client, zoals een content-match in de echte
-// recorder). Die sleutel is de beurt-id, zodat gelijktijdige verzoeken bij replay hun eigen antwoord krijgen.
+// Every request carries a fixed key in X-Req (the sequence number of the client, like a content match in the real
+// recorder). That key is the turn id, so that concurrent requests get their own answer during replay.
 func handle(w http.ResponseWriter, r *http.Request) {
-	// Zonder X-Req (run_order.sh, PoC 2 sequentieel): de volgnummer van de handler zelf, id 0 (zoals in de eerste versie).
+	// Without X-Req (run_order.sh, PoC 2 sequential): the number of the handler itself, id 0 (as in the first version).
 	key, err := strconv.Atoi(r.Header.Get("X-Req"))
 	id := 1000 + key
 	if err != nil {

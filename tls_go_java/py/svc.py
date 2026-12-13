@@ -1,7 +1,7 @@
-"""Race-service in asyncio met TLS aan beide kanten: HTTPS naar de client, TLS naar Redis.
-Zelfde logica als race_redis_tls.js (niet-threaded: één gedeelde Redis-verbinding, verzoeken na elkaar).
-Gebruik: TLS_CERT=... TLS_KEY=... REDIS_CA=... [REDIS_PORT=6413] [DEP_PLAIN=1] python3 svc.py PORT
-Enige ingreep in de service voor de opname: dtrtag.tag_request(writer) in de handler (no-op zonder TAG=1).
+"""Race service in asyncio with TLS on both sides: HTTPS to the client, TLS to Redis.
+Same logic as race_redis_tls.js (not threaded: one shared Redis connection, requests one after another).
+Usage: TLS_CERT=... TLS_KEY=... REDIS_CA=... [REDIS_PORT=6413] [DEP_PLAIN=1] python3 svc.py PORT
+The only change to the service for recording: dtrtag.tag_request(writer) in the handler (no-op without TAG=1).
 """
 import asyncio
 import os
@@ -12,8 +12,8 @@ import dtrtag
 
 CA = os.environ.get("REDIS_CA")
 REDIS = (os.environ.get("REDIS_HOST", "127.0.0.1"), int(os.environ.get("REDIS_PORT", "6413")))
-lock = None  # asyncio.Lock, aangemaakt in main()
-rr = rw = None  # de Redis-verbinding
+lock = None  # asyncio.Lock, created in main()
+rr = rw = None  # the Redis connection
 
 
 async def cmd(*args):
@@ -41,7 +41,7 @@ async def buy():
 async def handle(reader, writer):
     dtrtag.tag_request(writer)
     try:
-        await reader.readuntil(b"\r\n\r\n")  # GET /, zonder body
+        await reader.readuntil(b"\r\n\r\n")  # GET /, without body
         async with lock:
             body = (await buy()).encode()
         writer.write(b"HTTP/1.1 200 OK\r\nContent-Length: %d\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\n"
@@ -56,7 +56,7 @@ async def handle(reader, writer):
 async def main():
     global lock, rr, rw
     lock = asyncio.Lock()
-    if os.environ.get("DEP_PLAIN") == "1":  # replay: de stub spreekt klare tekst
+    if os.environ.get("DEP_PLAIN") == "1":  # replay: the stub speaks plaintext
         rr, rw = await asyncio.open_connection(*REDIS)
     else:
         ctx = ssl.create_default_context(cafile=CA)

@@ -1,6 +1,6 @@
-"""Maakt een cloud-init seed-ISO (label 'cidata') per VM, voor de Ubuntu cloud-OVA.
+"""Makes a cloud-init seed ISO (label 'cidata') per VM, for the Ubuntu cloud OVA.
 
-Gebruik (Windows Python): python make_seed.py <hostnaam> <publieke-sleutel-bestand> <uitvoer.iso>
+Usage (Windows Python): python make_seed.py <hostname> <public-key-file> <output.iso>
 Vereist: pip install pycdlib
 """
 import sys

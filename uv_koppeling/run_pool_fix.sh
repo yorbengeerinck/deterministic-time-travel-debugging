@@ -1,5 +1,5 @@
 #!/bin/bash
-# Pool-test opnieuw, met de owner_for-fix in de eigen kopie (replay/replay.py). Opnamen: race_pool_r1..r3.bin.
+# Pool test again, with the owner_for fix in the own copy (replay/replay.py). Recordings: race_pool_r1..r3.bin.
 cd /root/uv_koppeling || exit 1
 python3 - <<'PY'
 p = "replay/replay.py"
@@ -41,7 +41,7 @@ for R in 1 2 3; do
     unset LABEL_FIFO
     {
       echo "-- $NAME $MODE rc=$RC"
-      grep -h -E "doorgelaten|CLUSTER-REPLAY|labeler-statistiek|antwoorden aan clients" "fix_$NAME.$MODE.log" | sed 's/^/   /'
+      grep -h -E "let through|CLUSTER-REPLAY|labeler|answers to clients" "fix_$NAME.$MODE.log" | sed 's/^/   /'
     } >> "$OUT"
   done
 done

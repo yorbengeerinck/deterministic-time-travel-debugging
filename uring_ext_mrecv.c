@@ -1,6 +1,6 @@
-// Stap 2b multishot RECV: één RECV-SQE met IORING_RECV_MULTISHOT en een buffergroep levert alle berichten van
-// een verbinding. Accept gaat via de gewone syscall; antwoorden via io_uring SEND.
-// Gebruik: ./uring_ext_mrecv PORT   (bouwen: gcc -O2 -Wall -o uring_ext_mrecv uring_ext_mrecv.c -luring)
+// Step 2b multishot RECV: one RECV SQE with IORING_RECV_MULTISHOT and a buffer group delivers all messages of
+// a connection. Accept goes through the ordinary syscall; answers through io_uring SEND.
+// Usage: ./uring_ext_mrecv PORT   (build: gcc -O2 -Wall -o uring_ext_mrecv uring_ext_mrecv.c -luring)
 #include <arpa/inet.h>
 #include <liburing.h>
 #include <netinet/in.h>

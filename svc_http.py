@@ -1,7 +1,7 @@
-"""Echte service voor de overhead-meting: HTTP-server met werk per verzoek.
+"""Real service for the overhead measurement: HTTP server with work per request.
 
-Per GET: SHA-256 over 512 KB (dat is het werk), daarna een antwoord van 4 KB.
-Gebruik: python3 svc_http.py PORT
+Per GET: SHA-256 over 512 KB (that is the work), then an answer of 4 KB.
+Usage: python3 svc_http.py PORT
 """
 import hashlib
 import http.server
@@ -22,7 +22,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(PAYLOAD)
 
     def log_message(self, *args):
-        pass  # geen logregels per verzoek: die zouden de meting vervuilen
+        pass  # no log lines per request: they would pollute the measurement
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Lokale controle van pydemo, perldemo en tcpdemo (C): server + client in twee containers, geen root.
+# Local check of pydemo, perldemo and tcpdemo (C): server and client in two containers, no root.
 set -u
 cd "$(dirname "$0")"
 IMG=ubuntu-multi2:24.04

@@ -1,130 +1,87 @@
-# Deterministische Time-Travel Debugging voor Gedistribueerde Systemen
+# Deterministic Time-Travel Debugging for Distributed Systems
 
-## Het probleem
+Record a race between services once, then replay it as often as you want, byte for byte, in the same order.
 
-Bij microservices en asynchrone event-streams is een race condition of Heisenbug
-nog altijd handwerk. `rr` (record and replay) is perfect voor een lokaal Linux-proces,
-maar zodra een transactie over vijf services, een message broker en een database
-loopt, zie je niet meer welk bericht wanneer waar aankwam. Elke service heeft zijn
-eigen klok, zijn eigen threads en zijn eigen volgorde van netwerkberichten.
+An eBPF recorder captures every byte that chosen processes send and receive, with kernel timestamps, without
+changing the services. A replay tool starts the services again, plays their clients from the recording, and puts a
+proxy in front of their real dependency (Redis, PostgreSQL, memcached) that only lets requests through in the
+recorded order. The interleaving that caused the bug happens again, and every answer is compared with the recording.
 
-## Wat dit project bouwt
+Full explanation of every mechanism: [docs/how-it-works.md](docs/how-it-works.md). Website:
+https://yorbengeerinck.github.io/time-travel-debugging/ (built from `docs/` by GitHub Actions).
 
-Een prototype van het kernprincipe: **alle niet-determinisme loopt via een
-simulator**, zodat een run met dezelfde seed en code altijd bit-voor-bit hetzelfde
-verloopt. Dan kun je een crash opnemen, opnieuw afspelen en er stap voor stap
-doorheen spoelen. Het prototype is pure Python (standaardbibliotheek, geen
-afhankelijkheden).
+## What it does
 
-Het bestaat uit drie lagen:
+- **Records** socket traffic of chosen processes (any language), including `writev`, `sendmmsg`, io_uring, forking
+  servers and decrypted TLS, with nanosecond kernel time, pid and thread id.
+- **Replays one service** against a stub that answers from the recording, or **a whole cluster** against the real
+  dependency through an ordering proxy.
+- **Replays time**: the wall clock through an `LD_PRELOAD` shim, and for Go (which bypasses libc) through
+  `go build -overlay` patches of `net/http` and `time`.
+- **Replays the order of shared steps** inside Go services, including background goroutines, and across services
+  through a small coordinator.
+- **Knows who asked what**: which incoming request caused each outgoing request, through thread ids, a Node preload,
+  Go labels or a Java agent, so equal requests get the right answers.
+- **Tells the truth**: "identical" only when everything was replayed and compared; every test has a negative control
+  that must fail.
 
-1. **Deterministische runtime** (`dtr.py`, klasse `Simulation`): een virtuele klok,
-   een event-queue met totale volgorde, een enkele RNG voor latentie en random,
-   en alle berichten als events. Geen echte threads, sockets of wandklok.
-2. **Opname en replay** (`save`, `load`, `replay`): elke stap wordt een entry in de
-   trace. Een opname is een JSON-bestand met seed, scenario, hash en de volledige
-   trace. Bij replay wordt elke stap vergeleken met de opname. Een afwijking geeft
-   een `DivergenceError` op de exacte stap, wat betekent dat de code of het scenario
-   veranderd is.
-3. **Time-travel** (`goto`, `back`): de simulator maakt checkpoints (snapshot van
-   state, queue en RNG). `goto(n)` herstelt de dichtstbijzijnde checkpoint en speelt
-   de rest opnieuw af. `back()` is `goto(n - 1)`. Een invariant stopt de run op de
-   eerste stap waar de correctheid breekt.
+## Try it
 
-### Waarom dit de Heisenbug oplost
+The demo reproduces a lost-update race between two Go services that sell tickets from one Redis stock. It needs
+Linux with kernel 6.1 or newer and BTF (`/sys/kernel/btf/vmlinux`), Docker and Docker Compose.
 
-Tracing en checkpoints gebruiken de RNG niet en veranderen de timing niet. Daarom
-geeft een run met een checkpoint op elke stap exact dezelfde trace als een run zonder
-checkpoints. De demo en de tests controleren dat. Met een gewone debugger verandert
-de timing van het proces zelf en verdwijnt de race. Hier is de timing een onderdeel
-van de seed.
+```sh
+cd demo
+docker compose up --build
+```
 
-## Bestanden
+See [demo/README.md](demo/README.md) for what you will see and what it proves.
 
-| Bestand | Inhoud |
+## What was tested
+
+| | |
 |---|---|
-| `dtr.py` | De simulator: scheduling, checkpoints, goto, opname en replay |
-| `scenario.py` | Voorbeeld: orders lopen over coordinator, inventory en payments, met een bewuste race |
-| `demo.py` | Zoekt falende seeds, neemt op, speelt na, spoelt terug en controleert de determinisme |
-| `test_dtr.py` | Tests voor determinisme, time-travel en replay |
+| Languages | Python, Node, Go, Java, Ruby, PHP, Perl, C |
+| Servers | threaded, forking (PHP per request, prefork Python, gunicorn, php-fpm), event loops |
+| Dependencies | Redis (also TLS), memcached, PostgreSQL (also TLS) |
+| Setups | one host, two hosts, up to 1000 concurrent requests, up to three services |
+| Kernels | 6.12.118 (Debian 13), 6.1.0-47 (Debian 12), 6.18 (WSL2, earlier version) |
 
-## Draaien
+## Overhead
 
-Tests:
+On a realistic HTTP service the recorder's overhead is within measurement noise. In the worst case (tiny messages
+on one connection) it is about 30 percent, close to the floor of the approach. Processes that are not recorded pay
+nothing. Numbers and method: [docs/how-it-works.md#16-performance](docs/how-it-works.md#16-performance).
 
-```powershell
-python -m unittest test_dtr -v
-```
+## Limits
 
-Demo:
+Thread scheduling inside a service is not replayed; only what crosses the boundary (bytes, time, marked shared
+steps). The initial state of the dependency is not recorded. Across hosts without recording the dependency, ordering
+is as good as NTP. The full list is in [docs/how-it-works.md#17-limits](docs/how-it-works.md#17-limits).
 
-```powershell
-python demo.py
-```
+Recordings contain decrypted traffic. Treat them as secrets.
 
-De demo schrijft `opname_seed0.json` weg in deze map.
+## Repository layout
 
-## Voorbeelduitkomst
+| Path | Contents |
+|---|---|
+| `recorder.bpf.c`, `recorder.c`, `Makefile.rec` | The eBPF recorder |
+| `recfile.py` | Reader for the binary recording format |
+| `replay.py` | Replay of one service |
+| `replay_cluster.py` | Replay of several services with an ordering proxy and a coordinator |
+| `replay_clock.c` | Wall clock shim (`LD_PRELOAD`) |
+| `go_clock/` | Go overlays for `net/http` and `time`; `go_clock/bg/` adds background goroutines and turns |
+| `node_tag.js`, `tls_go_java/`, `tls_java_agent/` | Ownership labels and TLS plaintext from inside services |
+| `dtr.py`, `scenario.py`, `demo.py`, `trace_player.py` | Deterministic simulator with time travel |
+| `test_*.py` | Unit tests (`python -m unittest test_replay test_dtr test_bg`) |
+| `demo/` | Docker Compose demo |
+| `docs/` | How it works, features, development log, website source |
 
-```
-137 van 300 seeds tonen de race
-  seed 0: stap 19: o2 is committed maar niet actief bij payments
-...
-Replay identiek: crash opnieuw op stap 19
-Zelfde trace met dichte en zonder checkpoints: True
-```
+## License
 
-De race zit in de coordinator: als de timeout van een order afloopt en de late
-`ok` van een deelnemer daarna binnenkomt, wordt de order van `failed` naar
-`committed` gezet, terwijl de compensatie al is verstuurd. De time-travel-uitvoer
-van de demo laat precies zien welk bericht op welke stap de volgorde omdraait.
+Copyright (c) 2026 Yorben Geerinck. All rights reserved, except as granted by the
+[PolyForm Noncommercial License 1.0.0](LICENSE.md).
 
-## Wat het prototype niet doet
-
-- **Geen echte processen.** Services moeten geschreven zijn tegen de simulatie-API
-  (`send`, `timer`, `rng`). Dat is de FoundationDB-aanpak: alle I/O loopt via een
-  interface die de simulator kan vervangen.
-- **Geen faults.** Message drops, duplicaten, partities en crashes zijn makkelijk toe
-  te voegen via de RNG in `send()`, maar zijn bewust nog niet gebouwd.
-- **Geen opname van externe input.** Berichten van buiten de simulatie kunnen nu
-  alleen via `initial` worden meegegeven.
-- **Geen schaal.** De volledige state zit in het geheugen en checkpoints zijn
-  deepcopies. Voor grote state is dat traag.
-- **Geen UI.** Debuggen gebeurt via de Python-API of via de uitvoer van `demo.py`.
-
-## Het productiepad: eBPF en kernelniveau
-
-Het prototype bewijst het principe (opname, replay, time-travel, Heisenbug-vrij
-loggen). De eBPF-recorder uit het oorspronkelijke idee is **niet gebouwd**. Dat kon
-ik hier niet testen: Windows heeft geen Linux-kernel en er is geen `bpftrace`
-beschikbaar.
-
-Wat eBPF wel en niet kan:
-
-- **Wel:** netwerk-I/O en syscalls observeren via tracepoints, kprobes en uprobes
-  op `send`/`recv`. Zo leg je vast welke bytes wanneer over de draad gingen.
-- **Niet:** de scheduling van threads of processen vastzetten. Replay van gewone,
-  niet-deterministische code faalt dan op thread-interleavings.
-- **Vallen:** `clock_gettime` loopt via de vDSO en maakt geen syscall. Een syscall-filter
-  ziet die tijdsbronnen dus niet. Je hebt uprobes op de vDSO nodig, of een
-  time-namespace of `LD_PRELOAD` in een testomgeving.
-- **Waarom rr werkt:** rr legt elke instructie en elk niet-deterministisch resultaat
-  op een machine vast via ptrace en performance counters. Voor meerdere machines
-  bestaat die aanpak niet zomaar.
-
-Realistische route in drie stappen:
-
-1. **Eén proces:** gebruik rr of een vergelijkbare aanpak.
-2. **Meerdere services:** neem op aan de grenzen (netwerk, klok, random) met eBPF,
-   en speel de services opnieuw af met vervangen I/O, zoals in dit prototype, gevoed
-   door de opname.
-3. **Volledig deterministisch:** een deterministische hypervisor (zoals Antithesis)
-   of een verplichte simulatie-SDK voor de services.
-
-## Vervolgstappen
-
-- Faults toevoegen: drops, duplicaten, partities, crash en restart.
-- Een proxy die echte HTTP- of gRPC-berichten opneemt en in de simulator afspeelt.
-- Een eBPF-proof-of-concept op Linux: uprobes op een echte service, opname van
-  send, recv en de klok.
-- Een herschrijving in Rust voor snelheid, zoals TigerBeetle die aanpakt.
+You may read, use, study and improve this code for noncommercial purposes, and share your improvements under the same
+license. **Commercial use of any kind requires prior written permission from the copyright holder.** This is a
+source-available license, not an OSI open source license. See [LICENSE.md](LICENSE.md).

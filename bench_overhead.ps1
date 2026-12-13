@@ -1,5 +1,5 @@
-# Overhead-meting: 20.000 berichten van test (client, 172.16.120.164) naar test2 (server, 172.16.120.163).
-# Baseline (zonder tracer) versus met trace_sys.bt op beide hosts. Elke variant 5 keer.
+# Overhead measurement: 20,000 messages from test (client, 172.16.120.164) to test2 (server, 172.16.120.163).
+# Baseline (without tracer) versus trace_sys.bt on both hosts. Every variant 5 times.
 $ErrorActionPreference = "Continue"
 $k = "$env:USERPROFILE\.ssh\tracekey"
 $o = @("-o", "StrictHostKeyChecking=no", "-i", $k)
@@ -40,5 +40,5 @@ $tr = ($results | Where-Object mode -eq "traced" | Measure-Object ms -Average).A
 "gemiddelde baseline: $([math]::Round($base,1)) ms"
 "gemiddelde traced:   $([math]::Round($tr,1)) ms"
 "overhead: $([math]::Round(($tr / $base - 1) * 100, 1)) %"
-$csv = "C:\Users\yorbe\Desktop\Deterministische Time-Travel Debugging voor Gedistribueerde Systemen\bench_overhead_" + ($tracer -replace ".bt$","") + ".csv"
+$csv = "$PSScriptRoot\bench_overhead_" + ($tracer -replace ".bt$","") + ".csv"
 $results | Export-Csv -Path $csv -NoTypeInformation

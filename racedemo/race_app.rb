@@ -1,5 +1,5 @@
-# Zelfde race als race_app.py, in Ruby en zonder libraries (rauwe RESP). Gebruik: ruby race_app.rb PORT
-# REDIS_TLS=1: TLS naar Redis; TLS_CERT=pem: zelf HTTPS spreken (alleen testcertificaten, dus niet controleren)
+# Same race as race_app.py, in Ruby without libraries (raw RESP). Usage: ruby race_app.rb PORT
+# REDIS_TLS=1: TLS to Redis; TLS_CERT=pem: speak HTTPS itself (test certificates only, so no verification)
 require "socket"
 require "openssl" if ENV["REDIS_TLS"] || ENV["TLS_CERT"]
 
@@ -52,7 +52,7 @@ SERVER_TLS = ENV["TLS_CERT"] && OpenSSL::SSL::SSLContext.new.tap do |ctx|
   ctx.key = OpenSSL::PKey.read(pem)
 end
 
-# THREADED=1: een thread per verzoek, elk met zijn eigen Redis-verbinding
+# THREADED=1: a thread per request, each with its own Redis connection
 threaded = ENV["THREADED"] == "1"
 shared = threaded ? nil : connect
 server = TCPServer.new("0.0.0.0", ARGV[0].to_i)

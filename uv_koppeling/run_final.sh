@@ -1,9 +1,9 @@
 #!/bin/bash
-# Eindmeting: per variant drie opnamen (stock 3, N=40, twee services, geen preload), elk met drie replays:
-#   tap      = labels uit de libuv-tap, alleen zekere eigenaren (standaard)
-#   tapfifo  = idem, maar met de fifo-gok aan (LABEL_FIFO=1)
-#   control  = zonder labels (klok-fallback)
-# Resultaten: final_results.txt. Draai met: nohup bash run_final.sh > run_final.out 2>&1 &
+# Final measurement: per variant three recordings (stock 3, N=40, two services, no preload), each with three replays:
+#   tap      = labels from the libuv tap, certain owners only (default)
+#   tapfifo  = same, but with the fifo guess on (LABEL_FIFO=1)
+#   control  = without labels (clock fallback)
+# Results: final_results.txt. Run with: nohup bash run_final.sh > run_final.out 2>&1 &
 cd /root/uv_koppeling || exit 1
 OUT=final_results.txt
 : > "$OUT"
@@ -29,7 +29,7 @@ for V in race_app race_pool; do
     wait $RECPID
     PA=$(sed -n 's/PIDS service=//p' "$NAME.A.log")
     PB=$(sed -n 's/PIDS service=//p' "$NAME.B.log")
-    echo "== $NAME opname: redis $RPID, services $PA $PB, $(cat "$NAME.client.txt")" >> "$OUT"
+    echo "== $NAME recording: redis $RPID, services $PA $PB, $(cat "$NAME.client.txt")" >> "$OUT"
     SVC=(--service "$PA=node $V.js {port}" --service "$PB=node $V.js {port}")
     COMMON=(--concurrent --free SETINFO --dep-pid "$RPID" "${SVC[@]}" --dep 127.0.0.1:6490 --dep-env REDIS_PORT
             --init "redis-cli -p 6490 set stock 3" --check "redis-cli -p 6490 get stock")

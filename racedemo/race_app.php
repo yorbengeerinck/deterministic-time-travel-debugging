@@ -1,7 +1,7 @@
 <?php
-// Zelfde race als race_app.py, in PHP en zonder libraries (rauwe RESP). Gebruik: php race_app.php PORT
-// THREADED: PHP-CLI heeft geen threads, dus een proces per verzoek (pcntl_fork), elk met zijn eigen Redis-verbinding
-// REDIS_TLS=1: TLS naar Redis; TLS_CERT=pem: zelf HTTPS spreken (alleen testcertificaten, dus niet controleren)
+// Same race as race_app.py, in PHP without libraries (raw RESP). Usage: php race_app.php PORT
+// THREADED: PHP CLI has no threads, so a process per request (pcntl_fork), each with its own Redis connection
+// REDIS_TLS=1: TLS to Redis; TLS_CERT=pem: speak HTTPS itself (test certificates only, so no verification)
 function connect() {
     $scheme = getenv("REDIS_TLS") ? "tls" : "tcp";
     $ctx = stream_context_create(["ssl" => ["verify_peer" => false, "verify_peer_name" => false]]);
@@ -31,7 +31,7 @@ while (true) { // één verzoek tegelijk, de race zit tussen A en B
         if (pcntl_fork() > 0) { fclose($c); continue; }
         $redis = connect();
     }
-    // TLS pas na de fork: anders stuurt de fclose() van de ouder de TLS-afsluiting voor het kind
+    // TLS only after the fork: otherwise the fclose() of the parent sends the TLS shutdown before the child
     if ($cert && !stream_socket_enable_crypto($c, true, STREAM_CRYPTO_METHOD_TLS_SERVER)) {
         if ($forked) exit(1);
         continue;
@@ -40,7 +40,7 @@ while (true) { // één verzoek tegelijk, de race zit tussen A en B
     $stock = (int)cmd("GET", "stock");
     $body = "sold-out";
     if ($stock > 0) {
-        usleep(5000); // bewust venster: de andere service leest nu dezelfde waarde
+        usleep(5000); // deliberate window: the other service now reads the same value
         cmd("SET", "stock", $stock - 1);
         $body = "ok";
     }

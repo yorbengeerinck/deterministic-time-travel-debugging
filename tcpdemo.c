@@ -1,8 +1,8 @@
-/* Testdienst in C: bewijst dat de uprobes niet aan Python gebonden zijn.
- * Eén binary, twee namen: tsrv (server) en tcli (client), zodat bpftrace ze op comm kan onderscheiden.
+/* Test service in C: shows that the uprobes are not tied to Python.
+ * One binary, two names: tsrv (server) and tcli (client), so that bpftrace can tell them apart by comm.
  *   ./tsrv server PORT CONNS
  *   ./tcli client PORT THREADS MSGS
- * De client start THREADS threads; elke thread maakt een eigen verbinding (zelfde pid, andere tid).
+ * The client starts THREADS threads; every thread makes its own connection (same pid, other tid).
  */
 #include <arpa/inet.h>
 #include <netdb.h>
@@ -18,7 +18,7 @@ static int port;
 static int msgs;
 static const char *host = "127.0.0.1";  /* client: servernaam of IP, optioneel als 5e argument */
 
-/* send() kan minder bytes schrijven dan gevraagd; blijf sturen tot alles weg is. */
+/* send() can write fewer bytes than asked; keep sending until everything is gone. */
 static void send_all(int s, const char *buf, size_t len) {
     while (len > 0) {
         ssize_t n = send(s, buf, len, 0);
@@ -58,7 +58,7 @@ static int run_server(int conns) {
     struct sockaddr_in a = {0};
     a.sin_family = AF_INET;
     a.sin_port = htons((unsigned short)port);
-    a.sin_addr.s_addr = htonl(INADDR_ANY);  /* ook bereikbaar vanuit een andere container */
+    a.sin_addr.s_addr = htonl(INADDR_ANY);  /* also reachable from another container */
     if (bind(l, (struct sockaddr *)&a, sizeof a) < 0) { perror("bind"); return 1; }
     listen(l, conns);
     printf("PIDS server=%d\n", getpid());
@@ -66,7 +66,7 @@ static int run_server(int conns) {
     for (int i = 0; i < conns; i++) {
         int c = accept(l, NULL, NULL);
         if (i == 0) {
-            /* getpid() opnieuw ná accept: de tracer is dan al actief (anders ontbreekt de @gp-koppeling) */
+            /* getpid() again after accept: the tracer is then already active (otherwise the @gp link is missing) */
             printf("PIDS server-accepted=%d\n", getpid());
             fflush(stdout);
         }
@@ -90,7 +90,7 @@ static int run_client(int threads) {
     for (int i = 0; i < threads; i++) pthread_join(tids[i], NULL);
     free(tids);
     free(idx);
-    printf("klaar: %d threads, %d berichten elk\n", threads, msgs);
+    printf("done: %d threads, %d messages each\n", threads, msgs);
     return 0;
 }
 

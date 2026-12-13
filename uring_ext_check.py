@@ -1,6 +1,6 @@
 """Controle io_uring accept en connect (stap 1 van de uitbreiding).
 
-Twee scenario's, elk met eigen opname:
+Two scenarios, each with its own recording:
   acc: uring_ext_acc accepteert via io_uring (IORING_OP_ACCEPT); de client is Python.
        Verwacht inkomend: recv "hallo", send "ok:hallo".
   con: uring_ext_con maakt de socket en verbindt via io_uring (IORING_OP_SOCKET, IORING_OP_CONNECT).
@@ -67,7 +67,7 @@ def speel_con():
 
 
 def alle_inkomend(name, bestand, speel):
-    """Alle verbindingen van het proces, niet alleen de laatste (multishot accepteert er meerdere)."""
+    """All connections of the process, not only the last one (multishot accepts several)."""
     rec = subprocess.Popen(["./recorder", "-p", name, bestand], stderr=subprocess.DEVNULL)
     try:
         time.sleep(2)
@@ -91,7 +91,7 @@ def speel_macc():
         antwoorden = [a.recv(100), b.recv(100)]
         a.close()
         b.close()
-        c = socket.create_connection(("127.0.0.1", PORT_MACC))  # daarna een derde, uit dezelfde SQE
+        c = socket.create_connection(("127.0.0.1", PORT_MACC))  # then a third one, from the same SQE
         c.sendall(b"charlie")
         antwoorden.append(c.recv(100))
         c.close()
@@ -125,7 +125,7 @@ def speel_mrecv():
     try:
         time.sleep(1)
         c = socket.create_connection(("127.0.0.1", PORT_MREC))
-        for woord in (b"alfa", b"bravo"):  # één verbinding, één multishot-SQE: elk bericht is een completion
+        for woord in (b"alfa", b"bravo"):  # one connection, one multishot SQE: every message is a completion
             c.sendall(woord)
             antwoorden.append(c.recv(100))
         c.close()

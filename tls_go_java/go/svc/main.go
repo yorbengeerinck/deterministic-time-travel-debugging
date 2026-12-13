@@ -1,6 +1,6 @@
-// Race-service in Go met TLS aan beide kanten: HTTPS naar de client en TLS naar Redis.
-// Zelfde logica als race_redis_tls.js (niet-threaded: één gedeelde Redis-verbinding, verzoeken na elkaar).
-// Gebruik: TLS_CERT=... TLS_KEY=... REDIS_CA=... [REDIS_PORT=6413] [DEP_PLAIN=1] [TAG=1] ./svc PORT
+// Race service in Go with TLS on both sides: HTTPS to the client and TLS to Redis.
+// Same logic as race_redis_tls.js (not threaded: one shared Redis connection, requests one after another).
+// Usage: TLS_CERT=... TLS_KEY=... REDIS_CA=... [REDIS_PORT=6413] [DEP_PLAIN=1] [TAG=1] ./svc PORT
 package main
 
 import (
@@ -27,19 +27,19 @@ func env(k, d string) string {
 }
 
 var (
-	mu sync.Mutex // zoals de wachtrij van race_redis_tls.js: één koop tegelijk
+	mu sync.Mutex // like the queue of race_redis_tls.js: one purchase at a time
 	rc net.Conn
 	rd *bufio.Reader
 )
 
-// cmd stuurt één Redis-commando namens het verzoek van clientAddr (label voor de recorder, anders niets).
+// cmd sends one Redis command on behalf of the request of clientAddr (label for the recorder, otherwise nothing).
 func cmd(clientAddr string, args ...string) string {
 	s := fmt.Sprintf("*%d\r\n", len(args))
 	for _, a := range args {
 		s += fmt.Sprintf("$%d\r\n%s\r\n", len(a), a)
 	}
 	io.WriteString(rc, s)
-	tag.Label(rc, clientAddr) // ná de write: het S-stuk gaat dan vooraf, zoals node_tag.js
+	tag.Label(rc, clientAddr) // after the write: the S chunk then comes first, like node_tag.js
 	line, err := rd.ReadString('\n')
 	if err != nil {
 		panic(err)
@@ -80,13 +80,13 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	if os.Getenv("DEP_PLAIN") == "1" { // replay: de stub spreekt klare tekst
+	if os.Getenv("DEP_PLAIN") == "1" { // replay: the stub speaks plaintext
 		rc = raw
 	} else {
 		pool := x509.NewCertPool()
 		pem, err := os.ReadFile(os.Getenv("REDIS_CA"))
 		if err != nil || !pool.AppendCertsFromPEM(pem) {
-			panic("REDIS_CA niet te lezen")
+			panic("cannot read REDIS_CA")
 		}
 		rc, err = tag.Client(raw, &tls.Config{RootCAs: pool, ServerName: "localhost"})
 		if err != nil {
@@ -101,7 +101,7 @@ func main() {
 			mu.Lock()
 			body := buy(r.RemoteAddr)
 			mu.Unlock()
-			w.Header()["Date"] = nil // de Date-header is de klok; die reproduceren we niet (zie PUBLICATIE_PLAN)
+			w.Header()["Date"] = nil // the Date header is the clock; we do not reproduce it (see docs/development-log.md)
 			w.Write([]byte(body))
 		}))
 }

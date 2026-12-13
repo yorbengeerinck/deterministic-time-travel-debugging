@@ -1,22 +1,22 @@
-// Klokshim (LD_PRELOAD), voor de opname en voor de replay.
+// Clock shim (LD_PRELOAD), for recording and for replay.
 //
-// Opname ($RECORD_CLOCK_FILE=OPNAME.bin.clock): elke wandklok die de service leest, wordt bewaard (waarde, pid, tid,
-// tijdstip). recfile.read_bin voegt dat bestand automatisch bij OPNAME.bin. Wegschrijven gaat via een
-// gedeelde mmap met een atomaire teller, zonder extra syscalls of kloklezingen (behalve bij time()).
+// Recording ($RECORD_CLOCK_FILE=RECORDING.bin.clock): every wall clock the service reads is stored (value, pid, tid,
+// time). recfile.read_bin adds that file to RECORDING.bin automatically. Writing goes through a shared mmap with an
+// atomic counter, without extra syscalls or clock reads (except with time()).
 //
-// Replay ($REPLAY_CLOCK_FILE): de service krijgt de wandkloktijd uit de opname. Het bestand is een tabel van int64's:
-// vak 0 is de klok van het hele proces; daarna per clientpoort P een blok [teller, n, waarde 0 .. waarde n-1]. Een
-// thread die van die client leest, krijgt bij elke kloklezing de volgende waarde (de laatste blijft gelden), zodat
-// overlappende verzoeken in threads of geforkte processen elk hun eigen tijden zien.
-// Na de blokken staat per lokale poort voor welke clientpoort de service daarop verstuurt: zo weet de proxy van de
-// replay welk van twee gelijke verzoeken aan een afhankelijkheid bij welke client hoort.
+// Replay ($REPLAY_CLOCK_FILE): the service gets the wall clock time of the recording. The file is a table of int64:
+// slot 0 is the clock of the whole process; after that per client port P a block [counter, n, value 0 .. value n-1].
+// A thread that reads from that client gets the next value on every clock read (the last one stays valid), so that
+// overlapping requests in threads or forked processes each see their own times.
+// After the blocks, per local port, for which client port the service sends on it: that is how the replay proxy knows
+// which of two identical requests to a dependency belongs to which client.
 //
-// Wat OpenSSL zelf aan tijd leest (certificaten, sessies) telt niet mee: dat blijft de echte klok en wordt niet
-// bewaard. Anders schuiven de waarden op zodra TLS in de replay anders loopt (bv. uit naar de afhankelijkheid).
+// What OpenSSL reads itself (certificates, sessions) does not count: that stays the real clock and is not stored.
+// Otherwise the values shift as soon as TLS behaves differently in the replay (e.g. off towards the dependency).
 //
-// Alleen de wandklok (CLOCK_REALTIME en varianten) wordt vervangen; de monotone klok blijft echt, want die gebruiken
-// programma's voor timeouts. Go leest de klok buiten libc om en merkt hier niets van.
-// Bouwen: gcc -shared -fPIC -O2 -o replay_clock.so replay_clock.c -ldl
+// Only the wall clock (CLOCK_REALTIME and variants) is replaced; the monotonic clock stays real, because programs use
+// it for timeouts. Go reads the clock without libc and is not affected.
+// Build: gcc -shared -fPIC -O2 -o replay_clock.so replay_clock.c -ldl
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <errno.h>
@@ -34,13 +34,13 @@
 #include <time.h>
 #include <unistd.h>
 
-#define PER_PORT 34 // teller, n, 32 waarden (zelfde als Clock in replay.py)
+#define PER_PORT 34 // counter, n, 32 values (same as Clock in replay.py)
 #define SLOTS (1 + 65536 * PER_PORT)
-#define OWNERS SLOTS // daarachter: per lokale poort de clientpoort waarvoor verstuurd wordt (0 = onbekend)
+#define OWNERS SLOTS // after those: per local port the client port it is sending for (0 = unknown)
 #define FILE_SLOTS (SLOTS + 65536)
-#define RECORDS (1 << 20) // shortcut: ruim een miljoen kloklezingen per opname, de rest wordt niet bewaard
+#define RECORDS (1 << 20) // shortcut: about a million clock reads per recording, the rest is not stored
 
-struct rec { // zelfde layout als struct hdr in recorder.bpf.c
+struct rec { // same layout as struct hdr in recorder.bpf.c
 	uint64_t tai;
 	uint32_t pid, tid;
 	int32_t fd;
@@ -55,10 +55,10 @@ struct log {
 
 static volatile int64_t *fake_ns;
 static struct log *record_log;
-static __thread volatile int64_t *mine; // blok van de client waarvan deze thread het laatst las
+static __thread volatile int64_t *mine; // block of the client this thread last read from
 static __thread int64_t generation, cursor;
-static __thread uint32_t my_pid, my_tid; // bewaard: pid en tid opvragen is telkens een syscall
-static int64_t tai_offset; // TAI - wandklok: de kernel houdt dat op hele seconden
+static __thread uint32_t my_pid, my_tid; // cached: asking pid and tid is a syscall every time
+static int64_t tai_offset; // TAI - wall clock: the kernel keeps that in whole seconds
 
 static void forget_ids(void) { my_tid = 0; }
 
@@ -107,7 +107,7 @@ __attribute__((constructor)) static void attach(void)
 	errno = saved;
 }
 
-// Komt deze aanroep uit libssl of libcrypto? De laatste aanroepplaatsen worden onthouden: dladdr is niet gratis.
+// Does this call come from libssl or libcrypto? The last call sites are remembered: dladdr is not free.
 static int from_openssl(void *caller)
 {
 	static __thread void *where[8];
@@ -125,12 +125,12 @@ static int from_openssl(void *caller)
 	return yes;
 }
 
-// De tijd die de service nu moet zien, of 0 voor de echte klok.
+// The time the service should see now, or 0 for the real clock.
 static int64_t fake(void)
 {
 	attach();
 	if (mine && mine[1] > 0) {
-		if (mine[0] != generation) { // nieuw verzoek op deze poort
+		if (mine[0] != generation) { // new request on this port
 			generation = mine[0];
 			cursor = 0;
 		}
@@ -140,7 +140,7 @@ static int64_t fake(void)
 	return fake_ns ? *fake_ns : 0;
 }
 
-// Opname: bewaar wat de service las (value), op wandkloktijd now.
+// Recording: store what the service read (value), at wall clock time now.
 static void record(int64_t value, int64_t now)
 {
 	attach();
@@ -162,9 +162,9 @@ static void record(int64_t value, int64_t now)
 	__atomic_store_n(&r->tai, (uint64_t)(now + tai_offset), __ATOMIC_RELEASE);
 }
 
-// Na een geslaagde leesactie: hoort de andere kant bij een client van de replay, neem dan zijn blok.
-// shortcut: een programma dat in een thread leest en in een andere antwoordt, krijgt de klok van het proces; en een
-// event loop (Node) houdt het blok van het laatst gelezen verzoek.
+// After a successful read: if the other side is a client of the replay, take its block.
+// shortcut: a program that reads in one thread and answers in another gets the clock of the process; and an
+// event loop (Node) keeps the block of the request it read last.
 static ssize_t seen(int fd, ssize_t n)
 {
 	if (n <= 0)
@@ -222,7 +222,7 @@ ssize_t recvmsg(int fd, struct msghdr *msg, int flags)
 	return seen(fd, real(fd, msg, flags));
 }
 
-// met _FORTIFY_SOURCE roept gecompileerde code deze varianten aan
+// with _FORTIFY_SOURCE compiled code calls these variants
 ssize_t __read_chk(int fd, void *buf, size_t n, size_t buflen)
 {
 	static ssize_t (*real)(int, void *, size_t, size_t);
@@ -245,7 +245,7 @@ static int port_of(const struct sockaddr_storage *a)
 	     : a->ss_family == AF_INET6 ? ntohs(((const struct sockaddr_in6 *)a)->sin6_port) : 0;
 }
 
-// Voor het versturen: gaat dit niet naar een client van de replay, noteer dan voor welke client deze thread werkt.
+// Before sending: if this does not go to a replay client, note for which client this thread works.
 static void sending(int fd)
 {
 	attach();
@@ -351,7 +351,7 @@ time_t time(time_t *t)
 		return s;
 	}
 	time_t s = real(t);
-	if (record_log && !ssl) { // time() geeft alleen seconden: voor de volgorde is het exacte moment nodig
+	if (record_log && !ssl) { // time() only gives seconds: for the order the exact moment is needed
 		struct timespec ts;
 		real_gettime(CLOCK_REALTIME, &ts);
 		record(s * 1000000000LL, ts.tv_sec * 1000000000LL + ts.tv_nsec);

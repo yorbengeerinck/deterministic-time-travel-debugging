@@ -1,7 +1,7 @@
 #!/bin/bash
-# Gebruik: run_exp.sh NAAM SERVER_JS N [THREADED]
-# Eén node-service (eigen pid) op poort 8601, N gelijktijdige verzoeken, eigen Redis op 6490.
-# In dezelfde run: uvtap (geen instrumentatie in de app) en node_tag.js als ORAKEL, alleen om te meten.
+# Usage: run_exp.sh NAME SERVER_JS N [THREADED]
+# One node service (own pid) on port 8601, N concurrent requests, own Redis on 6490.
+# In the same run: uvtap (no instrumentation in the app) and node_tag.js as ORACLE, only to measure.
 cd /root/uv_koppeling || exit 1
 NAME=$1; JS=$2; N=$3; TH=${4:-0}
 redis-cli -p 6490 set stock 10 >/dev/null

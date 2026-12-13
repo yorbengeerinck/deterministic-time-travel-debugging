@@ -1,7 +1,7 @@
-// Twee services (zelfde binary) die via Redis een gedeelde teller ophogen vanuit hun achtergrond-goroutines.
-// Elke tik is een beurt (DtrSyncAuto): de INCR-waarde laat zien in welke volgorde de services over elkaar heen
-// zijn geweest. Met de coördinator (replay over services heen) moet die volgorde bij replay identiek zijn.
-// Gebruik: bgmulti PORT   (REDIS_PORT, BG_TICKS, BG_SLEEP_US)
+// Two services (same binary) that increment a shared counter in Redis from their background goroutines.
+// Every tick is a turn (DtrSyncAuto): the INCR value shows in which order the services went across each other.
+// With the coordinator (replay across services) that order must be identical during replay.
+// Usage: bgmulti PORT   (REDIS_PORT, BG_TICKS, BG_SLEEP_US)
 package main
 
 import (

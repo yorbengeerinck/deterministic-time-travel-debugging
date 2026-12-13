@@ -1,6 +1,6 @@
 #!/bin/bash
-# Architectuur-onderzoek pool: is de willekeur (Math.random, jitter) de bron? Opnemen en replayen met een vaste V8-seed
-# (node --random-seed=42). Geen labels, geen connmap: de replay gebruikt de standaard toewijzing.
+# Pool architecture study: is randomness (Math.random, jitter) the source? Record and replay with a fixed V8 seed
+# (node --random-seed=42). No labels, no connmap: the replay uses the default assignment.
 cd /root/uv_koppeling || exit 1
 OUT=seed_results.txt
 : > "$OUT"
@@ -32,8 +32,8 @@ for R in 1 2 3; do
     --check "redis-cli -p 6490 get stock" > "$NAME.replay.log" 2>&1
   RC=$?
   {
-    echo "-- $NAME opname: $(cat "$NAME.client.txt") rc=$RC"
-    grep -h -E "doorgelaten|CLUSTER-REPLAY|antwoorden aan clients|anders|overgeslagen|vastgelopen" "$NAME.replay.log" | sed 's/^/   /'
+    echo "-- $NAME recording: $(cat "$NAME.client.txt") rc=$RC"
+    grep -h -E "let through|CLUSTER-REPLAY|answers to clients|different|skipped|stuck" "$NAME.replay.log" | sed 's/^/   /'
   } >> "$OUT"
 done
 redis-cli -p 6490 shutdown nosave 2>/dev/null

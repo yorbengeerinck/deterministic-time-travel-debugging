@@ -1,6 +1,6 @@
-"""Zelfde race als race_app.py, maar met PostgreSQL als afhankelijkheid (binair protocol, via psycopg2).
+"""Same race as race_app.py, but with PostgreSQL as dependency (binary protocol, through psycopg2).
 
-Gebruik: DEP_PORT=5499 python3 race_pg.py PORT
+Usage: DEP_PORT=5499 python3 race_pg.py PORT
 """
 import os
 import sys
@@ -21,7 +21,7 @@ class Handler(BaseHTTPRequestHandler):
             stock = cur.fetchone()[0]
             body = b"sold-out"
             if stock > 0:
-                time.sleep(0.005)  # bewust venster: de andere service leest nu dezelfde waarde
+                time.sleep(0.005)  # deliberate window: the other service now reads the same value
                 cur.execute("UPDATE stock SET n = %s", (stock - 1,))
                 body = b"ok"
         self.send_response(200)

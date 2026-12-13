@@ -1,5 +1,5 @@
 <?php
-// Zelfde race als race_app.py, onder php-fpm: elk verzoek in een worker, met een eigen Redis-verbinding.
+// Same race as race_app.py, under php-fpm: every request in a worker, with its own Redis connection.
 $redis = stream_socket_client("tcp://" . (getenv("REDIS_HOST") ?: "127.0.0.1") . ":" . (getenv("REDIS_PORT") ?: "6379"));
 function cmd(...$a) {
     global $redis;
@@ -13,7 +13,7 @@ function cmd(...$a) {
 $stock = (int)cmd("GET", "stock");
 $body = "sold-out";
 if ($stock > 0) {
-    usleep(5000); // bewust venster: een andere worker leest nu dezelfde waarde
+    usleep(5000); // deliberate window: another worker now reads the same value
     cmd("SET", "stock", $stock - 1);
     $body = "ok";
 }

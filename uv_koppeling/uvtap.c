@@ -1,7 +1,7 @@
-// uvtap: laadt uvtap.bpf.o en hangt de uprobes aan libuv. Print elke uitgaande schrijf als regel:
-//   R <ts_ns> ... kind 1 = uv__read-start (leesbericht van een socket)
+// uvtap: loads uvtap.bpf.o and attaches the uprobes to libuv. Prints every outgoing write as a line:
+//   R <ts_ns> ... kind 1 = uv__read-start (a read of a socket)
 //   W <ts_ns> <pid> <tid> <kind> <out_stream> <out_fd> <cur_stream> <cur_fd> <lengte> <data (hex)>
-// kind: 2 = uv_write2, 3 = uv_try_write. cur_fd = -1 als er geen leesbericht loopt op die thread.
+// kind: 2 = uv_write2, 3 = uv_try_write. cur_fd = -1 if no read runs on that thread.
 #include <errno.h>
 #include <signal.h>
 #include <stdio.h>

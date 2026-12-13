@@ -15,29 +15,29 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * Plaintext-opname voor JSSE. Wordt door de agent aangeroepen.
+ * Plaintext recording for JSSE. Called by the agent.
  *
- * Uitvoer:
- *  - DTR_TAG_ADDR=host:poort: DTRTLS en DTRPLAIN-datagrammen naar de kernel-recorder, zoals node_tag.js en
- *    tls_go_java. De fd is de kernel-fd van de verbinding; sessions_of koppelt de plaintext daarmee aan de TLS-sessie.
- *  - DTR_JAVA_REC=pad: eigen opnamebestand in het recfile-formaat (zonder fd-koppeling, alleen voor tests).
+ * Output:
+ *  - DTR_TAG_ADDR=host:port: DTRTLS and DTRPLAIN datagrams to the kernel recorder, like node_tag.js and
+ *    tls_go_java. The fd is the kernel fd of the connection; sessions_of links the plaintext to the TLS session with it.
+ *  - DTR_JAVA_REC=path: own recording file in the recfile format (without fd link, tests only).
  *
- * Koppeling van SSLEngine aan een fd (de engine kent het socket niet):
- *  - Een SocketChannel-read zet per thread de fd van dat kanaal. De eerstvolgende unwrap op die thread hoort bij die
- *    verbinding, dus die engine krijgt die fd.
- *  - Een wrap waarvan de engine nog geen fd heeft, wacht als pending. De eerstvolgende SocketChannel-write op die
- *    thread is het ciphertext van die wrap; daar krijgt de engine de fd en gaat de plaintext de opname in.
+ * Linking SSLEngine to an fd (the engine does not know the socket):
+ *  - A SocketChannel read sets the fd of that channel per thread. The next unwrap on that thread belongs to that
+ *    connection, so that engine gets that fd.
+ *  - A wrap whose engine has no fd yet waits as pending. The next SocketChannel write on that
+ *    thread is the ciphertext of that wrap; there the engine gets the fd and the plaintext goes into the recording.
  */
 public final class Dtr {
-    static final int SEND = 1, RECV = 2; // zelfde kindcodes als recfile.py
+    static final int SEND = 1, RECV = 2; // same kind codes as recfile.py
     private static final String TAG = System.getenv("DTR_TAG_ADDR");
-    private static final int CHUNK = 60000; // ruim onder de UDP-grens
+    private static final int CHUNK = 60000; // well below the UDP limit
     private static final ThreadLocal<ArrayDeque<Object[]>> STACK = ThreadLocal.withInitial(ArrayDeque::new);
     private static final ThreadLocal<ArrayDeque<Object[]>> RSTACK = ThreadLocal.withInitial(ArrayDeque::new);
     private static final ThreadLocal<ArrayDeque<Object[]>> PENDING = ThreadLocal.withInitial(ArrayDeque::new);
     private static final ThreadLocal<Integer> LAST_READ = new ThreadLocal<>();
-    private static final ThreadLocal<Boolean> WRAPPED = ThreadLocal.withInitial(() -> false); // SSL-engine heeft gewrapt
-    private static final ThreadLocal<int[]> CUR_IN = new ThreadLocal<>(); // {inkomende fd, clientpoort}
+    private static final ThreadLocal<Boolean> WRAPPED = ThreadLocal.withInitial(() -> false); // SSL engine has wrapped
+    private static final ThreadLocal<int[]> CUR_IN = new ThreadLocal<>(); // {incoming fd, client port}
     private static final Map<Object, Integer> IDS = new WeakHashMap<>();
     private static final Map<Object, Integer> ENGINE_FD = new WeakHashMap<>();
     private static final Map<Object, Boolean> TLS_SENT = new WeakHashMap<>();
@@ -68,9 +68,9 @@ public final class Dtr {
         return TAG != null || out != null;
     }
 
-    // ---- SSLSocket: verzenden en ontvangen -----------------------------------------------------------------------
+    // ---- SSLSocket: send and receive -----------------------------------------------------------------------------
 
-    /** SSLSocket verzenden: de hele write is plaintext. */
+    /** SSLSocket send: the whole write is plaintext. */
     public static void send(Object sock, byte[] b, int off, int len) {
         if (!enabled() || len <= 0) return;
         if (TAG != null) {
@@ -87,13 +87,13 @@ public final class Dtr {
         emitSocket(sock, SEND, Arrays.copyOfRange(b, off, off + len));
     }
 
-    /** SSLSocket ontvangen: de buffer onthouden tot de read klaar is. */
+    /** SSLSocket receive: remember the buffer until the read is done. */
     public static void rEnter(Object sock, byte[] b, int off) {
         if (!enabled()) return;
         RSTACK.get().push(new Object[] {sock, b, off});
     }
 
-    /** SSLSocket ontvangen klaar: de n gelezen bytes zijn plaintext (n = -1 bij EOF). */
+    /** SSLSocket receive done: the n bytes read are plaintext (n = -1 at EOF). */
     public static void rExit(int n) {
         if (!enabled()) return;
         Object[] e = RSTACK.get().pop();
@@ -108,31 +108,31 @@ public final class Dtr {
         try {
             emitFd(sock, kernelFd(sock), kind, data);
         } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("kernel-fd van SSL-socket niet te vinden (--add-opens nodig): " + e, e);
+            throw new IllegalStateException("kernel fd of SSL socket not found (--add-opens needed):" + e, e);
         }
     }
 
-    // ---- SocketChannel: de fd per thread bijhouden --------------------------------------------------------------
+    // ---- SocketChannel: keep the fd per thread ------------------------------------------------------------------
 
-    /** SocketChannelImpl.read: het kanaal van deze thread is nu dit kanaal (inkomend verzoek voor de labels). */
+    /** SocketChannelImpl.read: the channel of this thread is now this channel (incoming request for the labels). */
     public static void chanRead(Object chan) {
         if (TAG == null) return;
         int fd = channelFd(chan);
         LAST_READ.set(fd);
         synchronized (OUT_FDS) {
-            if (OUT_FDS.contains(fd)) return; // antwoord van een uitgaand kanaal: niet de inkomende context
+            if (OUT_FDS.contains(fd)) return; // answer of an outgoing channel: not the incoming context
         }
         try {
             int port = ((java.net.InetSocketAddress) ((java.nio.channels.SocketChannel) chan).getRemoteAddress()).getPort();
             CUR_IN.set(new int[] {fd, port});
         } catch (IOException | RuntimeException e) {
-            report(e); // geen remote-adres of gesloten kanaal: deze read krijgt geen label
+            report(e); // no remote address or closed channel: this read gets no label
         }
     }
 
     private static final java.util.Set<Integer> ACCEPTED = new java.util.HashSet<>();
 
-    /** NioSocketImpl.accept na afloop: deze fd is een inkomende verbinding (java.net.ServerSocket). */
+    /** NioSocketImpl.accept afterwards: this fd is an incoming connection (java.net.ServerSocket). */
     public static void accepted(Object si) {
         if (TAG == null) return;
         try {
@@ -146,7 +146,7 @@ public final class Dtr {
         }
     }
 
-    /** NioSocketImpl.close: de fd is weer vrij; haal hem uit de registraties, want de kernel kan hem hergebruiken. */
+    /** NioSocketImpl.close: the fd is free again; take it out of the registrations, the kernel may reuse it. */
     public static void sockClose(Object impl) {
         if (TAG == null) return;
         try {
@@ -164,7 +164,7 @@ public final class Dtr {
         }
     }
 
-    /** NioSocketImpl.read: een read op een geaccepteerde verbinding is het inkomende verzoek voor de labels. */
+    /** NioSocketImpl.read: a read on an accepted connection is the incoming request for the labels. */
     public static void sockRead(Object impl) {
         if (TAG == null) return;
         try {
@@ -193,7 +193,7 @@ public final class Dtr {
         return socketFd;
     }
 
-    /** NioSocketImpl.write (java.net.Socket, ook de TLS-socket eronder): een uitgaande schrijfactie. */
+    /** NioSocketImpl.write (java.net.Socket, also the TLS socket under it): an outgoing write. */
     public static void sockWrite(Object impl) {
         if (TAG == null) return;
         try {
@@ -205,7 +205,7 @@ public final class Dtr {
             if (fd == null) return;
             int outFd = fdInt(fd);
             synchronized (TLS_FDS) {
-                if (TLS_FDS.contains(outFd)) return; // TLS-socket: die schrijfactie is al gelabeld in send()
+                if (TLS_FDS.contains(outFd)) return; // TLS socket: that write is already labelled in send()
             }
             labelOut(outFd, lp.getInt(impl));
         } catch (ReflectiveOperationException | RuntimeException e) {
@@ -214,8 +214,8 @@ public final class Dtr {
     }
 
     /**
-     * Eén DTRTAG per schrijfactie naar een andere verbinding (zoals tag.go per Redis-write). De replay verbruikt per
-     * uitgaande poort één label per verzoek, dus een GET en een SET op dezelfde verbinding krijgen elk een label.
+     * One DTRTAG per write to another connection (as tag.go does per Redis write). The replay consumes one label per
+     * request per outgoing port, so a GET and a SET on the same connection each get a label.
      */
     private static void labelOut(int outFd, int outPort) {
         int[] in = CUR_IN.get();
@@ -225,16 +225,16 @@ public final class Dtr {
 
     private static final java.util.Set<Integer> TLS_FDS = new java.util.HashSet<>();
 
-    /** Eerste bericht van de agent: de service labelt (de replay wacht dan op labels, zie replay.py Tags). */
+    /** First message of the agent: the service labels (the replay then waits for labels, see replay.py Tags). */
     public static void hello() {
         if (TAG != null) tag("DTRHELLO\n".getBytes());
     }
 
     private static boolean reported;
 
-    /** Een hook mag de app nooit breken: de eerste fout wordt gemeld, de rest genegeerd. */
+    /** A hook must never break the application: the first error is reported, the rest ignored. */
     private static synchronized void report(Throwable e) {
-        String log = System.getenv("DTR_LOG"); // alle fouten naar een bestand, ook als stderr van de service weg is
+        String log = System.getenv("DTR_LOG"); // all errors to a file, also if the service's stderr is gone
         if (log != null) {
             try (java.io.PrintWriter w = new java.io.PrintWriter(new java.io.FileWriter(log, true))) {
                 e.printStackTrace(w);
@@ -256,19 +256,19 @@ public final class Dtr {
         return fdInt.getInt(fd);
     }
 
-    /** SocketChannelImpl.write: de pending plaintext van deze thread hoort bij dit kanaal. */
+    /** SocketChannelImpl.write: the pending plaintext of this thread belongs to this channel. */
     public static void chanWrite(Object chan) {
         if (TAG == null) return;
         ArrayDeque<Object[]> q = PENDING.get();
         try {
             int fd = channelFd(chan);
             int[] in = CUR_IN.get();
-            // plain uitgaand kanaal (geen SSL-engine, geen pending plaintext): één label per schrijfactie
+            // plain outgoing channel (no SSL engine, no pending plaintext): one label per write
             boolean wrapped = WRAPPED.get();
             WRAPPED.set(false);
             if (in != null && in[0] != fd) {
-                // een schrijfactie op een ander kanaal dan de inkomende verbinding: dat kanaal is uitgaand (ook de
-                // SSL-handshake, die anders de inkomende context zou overschrijven bij de volgende read)
+                // a write on another channel than the incoming connection: that channel is outgoing (also the
+                // SSL handshake, which would otherwise overwrite the incoming context at the next read)
                 synchronized (OUT_FDS) {
                     OUT_FDS.add(fd);
                 }
@@ -292,7 +292,7 @@ public final class Dtr {
                 bound = ENGINE_FD.get(p[0]);
             }
             if ((Integer) p[1] == SEND && CUR_IN.get() != null && CUR_IN.get()[0] != bound) {
-                labelOut(bound, channelLocalPort(chan)); // SSL over een uitgaand channel: één label per app-write
+                labelOut(bound, channelLocalPort(chan)); // SSL over an outgoing channel: one label per application write
             }
             emitFd(p[0], bound, (Integer) p[1], (byte[]) p[2]);
         }
@@ -300,7 +300,7 @@ public final class Dtr {
 
     private static final java.util.Set<Integer> OUT_FDS = new java.util.HashSet<>();
 
-    /** SocketChannelImpl sluit: de fd is weer vrij. */
+    /** SocketChannelImpl closes: the fd is free again. */
     public static void chanClose(Object chan) {
         if (TAG == null) return;
         try {
@@ -343,7 +343,7 @@ public final class Dtr {
         }
     }
 
-    // ---- uitvoer naar de kernel-recorder ------------------------------------------------------------------------
+    // ---- output to the kernel recorder --------------------------------------------------------------------------
 
     private static void emitFd(Object key, int fd, int kind, byte[] data) {
         boolean first;
@@ -362,8 +362,8 @@ public final class Dtr {
     }
 
     /**
-     * Kernel-fd van een SSLSocket: de keten van BaseSSLSocketImpl.self, Socket.impl, SocketImpl.fd. Bij createSocket
-     * (host, poort) zit de echte socket een laag dieper, achter DelegatingSocketImpl.delegate.
+     * Kernel fd of an SSLSocket: the chain BaseSSLSocketImpl.self, Socket.impl, SocketImpl.fd. With createSocket
+     * (host, port) the real socket is one layer deeper, behind DelegatingSocketImpl.delegate.
      */
     static int kernelFd(Object sock) throws ReflectiveOperationException {
         if (sslFd == null) {
@@ -386,7 +386,7 @@ public final class Dtr {
                     delegate.setAccessible(true);
                 }
                 if (!delegate.getDeclaringClass().isInstance(cur)) break;
-                cur = delegate.get(cur); // SocksSocketImpl (legacy) wikkelt de echte NioSocketImpl
+                cur = delegate.get(cur); // SocksSocketImpl (legacy) wraps the real NioSocketImpl
                 continue;
             }
             if (cur instanceof java.net.Socket && !(cur instanceof javax.net.ssl.SSLSocket)) {
@@ -398,20 +398,20 @@ public final class Dtr {
                 cur = sockImpl.get(cur);
             }
         }
-        throw new ReflectiveOperationException("geen FileDescriptor op dit SSL-socket");
+        throw new ReflectiveOperationException("no FileDescriptor on this SSL socket");
     }
 
     private static void tag(byte[] msg) {
         try {
             udp.send(new DatagramPacket(msg, msg.length, tagHost, tagPort));
         } catch (IOException e) {
-            throw new IllegalStateException("tag naar " + TAG + ": " + e, e);
+            throw new IllegalStateException("tag to " + TAG + ": " + e, e);
         }
     }
 
     // ---- SSLEngine: wrap/unwrap ---------------------------------------------------------------------------------
 
-    /** Vóór wrap/unwrap: de posities van de buffers onthouden. */
+    /** Before wrap/unwrap: remember the positions of the buffers. */
     public static void before(Object engine, ByteBuffer[] bufs, int off, int len, int kind) {
         if (!enabled()) return;
         int[] pos = new int[len];
@@ -419,7 +419,7 @@ public final class Dtr {
         STACK.get().push(new Object[] {engine, bufs, off, len, kind, pos});
     }
 
-    /** Na wrap/unwrap (vóór ARETURN): wat er tussen de posities zit, is de plaintext van deze aanroep. */
+    /** After wrap/unwrap (before ARETURN): what is between the positions is the plaintext of this call. */
     public static void after(Object result) {
         if (!enabled()) return;
         Object[] e = STACK.get().pop();
@@ -444,7 +444,7 @@ public final class Dtr {
         }
         if (fd == null && kind == RECV && LAST_READ.get() != null) {
             fd = LAST_READ.get();
-            LAST_READ.remove(); // één unwrap per read: een latere unwrap op een andere verbinding krijgt niets mee
+            LAST_READ.remove(); // one unwrap per read: a later unwrap on another connection gets nothing
             synchronized (LOCK) {
                 ENGINE_FD.putIfAbsent(engine, fd);
                 fd = ENGINE_FD.get(engine);
@@ -454,14 +454,14 @@ public final class Dtr {
         else PENDING.get().add(new Object[] {engine, kind, data.toByteArray()});
     }
 
-    // ---- opnamebestand (DTR_JAVA_REC, zonder fd-koppeling) -------------------------------------------------------
+    // ---- recording file (DTR_JAVA_REC, without fd link) ---------------------------------------------------------
 
     private static void record(Object id, int kind, byte[] data) {
         int fd;
         synchronized (LOCK) {
             fd = IDS.computeIfAbsent(id, k -> nextId++);
         }
-        // kop van 40 bytes: u64 tai, u32 pid, u32 tid, s32 fd, u32 kind, s64 len, u32 datalen, u32 pad
+        // header of 40 bytes: u64 tai, u32 pid, u32 tid, s32 fd, u32 kind, s64 len, u32 datalen, u32 pad
         ByteBuffer h = ByteBuffer.allocate(40 + data.length).order(ByteOrder.LITTLE_ENDIAN);
         h.putLong(System.nanoTime()).putInt((int) ProcessHandle.current().pid())
          .putInt((int) Thread.currentThread().threadId()).putInt(fd).putInt(kind)
@@ -470,7 +470,7 @@ public final class Dtr {
             try {
                 out.write(h.array());
             } catch (IOException e) {
-                throw new IllegalStateException("opname schrijven: " + e, e);
+                throw new IllegalStateException("writing recording: " + e, e);
             }
         }
     }

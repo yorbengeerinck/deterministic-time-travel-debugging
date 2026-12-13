@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# Sequentiele client voor de bg-PoC: stuurt N verzoeken, schrijft de bodies (een per regel) naar een bestand.
-# Gebruik: python3 client.py PORT N UITVOER MAX_JITTER_MS
-# De readiness-check is een kale TCP-verbinding (geen HTTP-verzoek), zodat de handler-teller niet verschuift.
+# Sequential client for the bg PoC: sends N requests, writes the bodies (one per line) to a file.
+# Usage: python3 client.py PORT N OUTPUT MAX_JITTER_MS
+# The readiness check is a bare TCP connection (no HTTP request), so the handler counter does not shift.
 import random
 import socket
 import sys
@@ -26,4 +26,4 @@ for _ in range(n):
 
 with open(out, "w") as f:
     f.write("\n".join(bodies) + "\n")
-print(f"{len(bodies)} verzoeken naar {out}")
+print(f"{len(bodies)} requests to {out}")

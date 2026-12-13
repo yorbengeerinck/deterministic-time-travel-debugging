@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Sequentiële client voor meerdere services: N verzoeken, om en om over de opgegeven poorten.
-# Gebruik: python3 client_n.py N UITVOER POORT [POORT ...]
+# Sequential client for several services: N requests, alternating over the given ports.
+# Usage: python3 client_n.py N OUTPUT PORT [PORT ...]
 import socket
 import sys
 import time
@@ -20,4 +20,4 @@ for i in range(n):
     with urllib.request.urlopen(f"http://127.0.0.1:{p}/", timeout=60) as r:
         bodies.append(r.read().decode().strip())
 open(out, "w").write("\n".join(bodies) + "\n")
-print(f"{n} verzoeken over {len(ports)} services naar {out}")
+print(f"{n} requests over {len(ports)} services to {out}")

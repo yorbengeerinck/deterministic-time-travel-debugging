@@ -1,8 +1,7 @@
-"""Speel een echte opname (uit bpf_to_trace.py) af in de dtr-simulator.
+"""Play a real recording (from bpf_to_trace.py) in the dtr simulator.
 
-Elk opgenomen event wordt een initieel event op zijn eigen tijdstip. Daardoor
-werken goto() en back() over de echte tijdlijn, en replay() controleert dat de
-simulator exact dezelfde trace terug geeft als de opname.
+Every recorded event becomes an initial event at its own time. That way goto() and back() work over the real
+timeline, and replay() checks that the simulator returns exactly the same trace as the recording.
 """
 from dtr import Simulation
 

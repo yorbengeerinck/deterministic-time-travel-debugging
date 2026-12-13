@@ -6,7 +6,7 @@ DTR_CLOCK_REC=/root/goclock/app_gc.clock timeout 300 ./gotime 8540 >/dev/null 2>
 sleep 2
 for g in 1; do PIDS=""; for i in $(seq 1 10); do (timeout 10 bash -c "exec 3<>/dev/tcp/127.0.0.1/8540; printf \"GET / HTTP/1.1\\r\\nHost: x\\r\\nConnection: close\\r\\n\\r\\n\" >&3; cat <&3 >/dev/null") & PIDS="$PIDS $!"; done; wait $PIDS; done
 sleep 1
-echo "klok-records na opname: $(( $(stat -c %s app_gc.clock) / 24 ))"
+echo "clock records after recording: $(( $(stat -c %s app_gc.clock) / 24 ))"
 kill $SVC; sleep 1; kill -INT $RC; sleep 2
 PID=$(python3 -I -c "
 import sys; sys.path.insert(0, '/root/replay')

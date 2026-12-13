@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# Gelijktijdige client voor PoC 2: N verzoeken (sleutel 0..N-1 in X-Req) over C threads.
-# Gebruik: python3 client2.py PORT N UITVOER CONCURRENCY MAX_JITTER_MS
-# Het bestand is gesorteerd op sleutel, zodat runs direct vergeleken kunnen worden.
+# Concurrent client for PoC 2: N requests (key 0..N-1 in X-Req) over C threads.
+# Usage: python3 client2.py PORT N OUTPUT CONCURRENCY MAX_JITTER_MS
+# The file is sorted by key, so that runs can be compared directly.
 import random
 import socket
 import sys

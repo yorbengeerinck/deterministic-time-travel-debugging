@@ -1,8 +1,8 @@
-// uvtap.bpf.c: libuv-tap op de node-binary, zonder iets in de app te wijzigen.
-// Offsets voor libuv 1.50.0-2 (Debian trixie), uit de dbgsym-DWARF. fd staat op offset 184 in uv_stream_t.
+// uvtap.bpf.c: libuv tap on the node binary, without changing anything in the app.
+// Offsets for libuv 1.50.0-2 (Debian trixie), from the dbgsym DWARF. fd is at offset 184 in uv_stream_t.
 //   uv__read(stream)        0x1bfb0  enter zet de actieve leesverbinding van deze thread; return wist die.
 //   uv_write2(req,stream,bufs,n,cb)  0x1d740
-//   uv_try_write(stream,bufs,n)      0x1da90  (node probeert eerst synchroon, dat gaat niet via uv_write2)
+//   uv_try_write(stream,bufs,n)      0x1da90  (node tries synchronously first, that does not go through uv_write2)
 #include "vmlinux.h"
 #include <bpf/bpf_helpers.h>
 #include <bpf/bpf_tracing.h>
@@ -16,7 +16,7 @@ struct ev {
 	__u32 kind;      // 1 = uv__read (leesbericht start), 2 = uv_write2, 3 = uv_try_write, 4 = uv__stream_close, 5 = uv_tcp_connect, 6 = uv_accept
 	__s32 fd;        // fd van de uitgaande socket
 	__u64 stream;    // uv_stream_t* van de uitgaande socket
-	__u64 cur;       // uv_stream_t* van de leesverbinding die op dit moment in uv__read zit (0 = geen)
+	__u64 cur;       // uv_stream_t* of the read connection that is in uv__read right now (0 = none)
 	__s32 curfd;
 	__u32 len;
 	char data[32];
@@ -106,22 +106,22 @@ int BPF_UPROBE(try_write_enter, __u64 stream, __u64 bufs)
 	return emit(ctx, 3, stream, bufs);
 }
 
-// uv__stream_close(stream): de verbinding is dicht, het geheugen mag hergebruikt worden (libuv 1.50 offset 0x1dc00)
+// uv__stream_close(stream): the connection is closed, the memory may be reused (libuv 1.50 offset 0x1dc00)
 SEC("uprobe")
 int BPF_UPROBE(stream_close_enter, __u64 stream)
 {
 	return emit(ctx, 4, stream, 0);
 }
 
-// uv_tcp_connect(req, handle, addr, cb): een uitgaande verbinding ontstaat. Als dit in een leesbericht van een
-// klant gebeurt (cur), hoort de verbinding bij die klant. Kind 5.
+// uv_tcp_connect(req, handle, addr, cb): an outgoing connection starts. If this happens in a read of a
+// client (cur), the connection belongs to that client. Kind 5.
 SEC("uprobe")
 int BPF_UPROBE(connect_enter, void *req, __u64 stream)
 {
 	return emit(ctx, 5, stream, 0);
 }
 
-// uv_accept(server, client): een inkomende klantverbinding. Kind 6.
+// uv_accept(server, client): an incoming client connection. Kind 6.
 SEC("uprobe")
 int BPF_UPROBE(accept_enter, __u64 server, __u64 stream)
 {

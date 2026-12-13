@@ -1,5 +1,5 @@
 #!/bin/bash
-# gtc4.sh N: N golven van 10 gelijktijdige verzoeken; klokwaarden per verbinding via DTRCLK
+# gtc4.sh N: N waves of 10 concurrent requests; clock values per connection through DTRCLK
 cd /root/goclock; rm -f gc.bin
 /root/replay/recorder -p gotime gc.bin > gc.err 2>&1 & RC=$!
 sleep 2

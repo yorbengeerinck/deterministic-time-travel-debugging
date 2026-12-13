@@ -1,9 +1,8 @@
-"""Voorbeeldscenario: orders die lopen over coordinator, inventory en betalingen.
+"""Example scenario: orders going through coordinator, inventory and payments.
 
-Bewuste bug: de coordinator let niet op de status 'failed' als er een late 'ok'
-binnenkomt. Komt de timeout eerder dan de laatste 'ok', dan wordt een order
-gecompenseerd en daarna alsnog 'committed'. Dat is een race die bij sommige
-seeds optreedt en bij een gewone debugger verdwijnt: een klassieke Heisenbug.
+Deliberate bug: the coordinator does not look at the status 'failed' when a late 'ok' comes in. If the timeout
+comes before the last 'ok', an order is compensated and then still 'committed'. That is a race that occurs with
+some seeds and disappears under an ordinary debugger: a classic Heisenbug.
 """
 from dtr import Simulation
 
@@ -32,7 +31,7 @@ def coordinator(sim, me, st, kind, payload):
         if payload["from"] not in o["got"]:
             o["got"].append(payload["from"])
         if len(o["got"]) == len(PARTICIPANTS):
-            o["status"] = "committed"  # BUG: 'failed' had moeten blijven staan
+            o["status"] = "committed"  # BUG: 'failed' should have stayed
 
 
 def participant(sim, me, st, kind, payload):
@@ -42,7 +41,7 @@ def participant(sim, me, st, kind, payload):
     oid = body["order"]
     if body["type"] == "reserve":
         if oid in st["compensated"]:
-            return  # compensatie kwam eerst aan: niet meer reserveren
+            return  # compensation arrived first: do not reserve any more
         st["active"].append(oid)
         sim.send(me, "coordinator", {"type": "ok", "order": oid})
     elif body["type"] == "compensate":
@@ -64,11 +63,11 @@ def build(seed, checkpoint_every=20):
 
 
 def invariant(sim):
-    """Een committed order moet bij elke deelnemer nog actief zijn."""
+    """A committed order must still be active at every participant."""
     for oid, o in sim.states["coordinator"]["orders"].items():
         if o["status"] != "committed":
             continue
         for svc in PARTICIPANTS:
             if oid not in sim.states[svc]["active"]:
-                return f"{oid} is committed maar niet actief bij {svc}"
+                return f"{oid} is committed but not active at {svc}"
     return None

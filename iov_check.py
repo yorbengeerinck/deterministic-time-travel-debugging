@@ -1,6 +1,6 @@
-"""Controle: legt de recorder ook writev/readv/sendmsg/recvmsg vast, met de juiste bytes?
+"""Check: does the recorder also capture writev/readv/sendmsg/recvmsg, with the right bytes?
 
-Op een Linux-VM in /root/replay: python3 iov_check.py
+On a Linux VM in /root/replay: python3 iov_check.py
 """
 import os
 import signal

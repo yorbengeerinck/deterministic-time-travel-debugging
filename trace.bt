@@ -1,5 +1,5 @@
-// uprobes op libc voor alle testdiensten: Python (python3), C-server (tsrv), C-client (tcli).
-// Keys zijn (nsecs, tid); send/recv/getpid worden bij terugkeer gemeten (retval).
+// uprobes on libc for all test services: Python (python3), C server (tsrv), C client (tcli).
+// Keys are (nsecs, tid); send/recv/getpid are measured at return (retval).
 // Draai met: sudo bpftrace trace.bt   (zie run_uprobe_poc.sh)
 
 uprobe:/usr/lib/x86_64-linux-gnu/libc.so.6:send /comm == "python3" || comm == "tsrv" || comm == "tcli" || comm == "perl"/ {
@@ -24,7 +24,7 @@ uretprobe:/usr/lib/x86_64-linux-gnu/libc.so.6:recv /@rbuf[tid]/ {
   delete(@rbuf[tid]);
   delete(@rfd[tid]);
 }
-// Perl's recv() roept libc recvfrom() aan, niet recv(): zelfde logica, zelfde maps.
+// Perl's recv() calls libc recvfrom(), not recv(): same logic, same maps.
 uprobe:/usr/lib/x86_64-linux-gnu/libc.so.6:recvfrom /comm == "perl"/ {
   @rfd[tid] = arg0;
   @rbuf[tid] = arg1;

@@ -1,6 +1,6 @@
-# Overhead van de recorder op een echte service: HTTP-server met werk per verzoek.
-# Server: test2 (172.16.120.163). Client: test (172.16.120.164). N = 2000 verzoeken, elk nieuwe verbinding.
-# Varianten: baseline (geen recorder) en recorder (inhoud aan) op de server. 5 runs per variant.
+# Overhead of the recorder on a real service: HTTP server with work per request.
+# Server: test2 (172.16.120.163). Client: test (172.16.120.164). N = 2000 requests, each a new connection.
+# Variants: baseline (no recorder) and recorder (content on) on the server. 5 runs per variant.
 $ErrorActionPreference = "Continue"
 $k = "$env:USERPROFILE\.ssh\tracekey"
 $o = @("-o", "StrictHostKeyChecking=no", "-i", $k)
@@ -24,7 +24,7 @@ function Run-Once([string]$mode, [int]$port) {
 }
 
 $port = 41000
-# om en om: baseline en recorder wisselen per run, zodat systeemdrift beide groepen gelijk raakt
+# alternating: baseline and recorder swap per run, so that system drift hits both groups equally
 for ($i = 1; $i -le $runs; $i++) {
     foreach ($mode in "baseline", "recorder") {
         $port++
@@ -39,5 +39,5 @@ $rec = ($results | Where-Object mode -eq "recorder" | Measure-Object ms -Average
 "gemiddeld baseline: $([math]::Round($base,1)) ms"
 "gemiddeld recorder: $([math]::Round($rec,1)) ms"
 "overhead: $([math]::Round(($rec / $base - 1) * 100, 1)) %"
-$csv = "C:\Users\yorbe\Desktop\Deterministische Time-Travel Debugging voor Gedistribueerde Systemen\bench_service.csv"
+$csv = "$PSScriptRoot\bench_service.csv"
 $results | Export-Csv -Path $csv -NoTypeInformation

@@ -1,7 +1,7 @@
 #!/bin/bash
-# Perl-scenario: server en client als Perl in eigen containers, getraceerd met dezelfde probes.
-# Schrijft eigen bestanden (uprobe_bpf_perl.txt, uprobe_app_perl_*.txt) zodat andere runs blijven staan.
-# Draai met: sudo bash run_perl_poc.sh [MSGS]   (standaard 3 berichten)
+# Perl scenario: server and client in Perl in their own containers, traced with the same probes.
+# Writes its own files (uprobe_bpf_perl.txt, uprobe_app_perl_*.txt) so that other runs stay.
+# Run with: sudo bash run_perl_poc.sh [MSGS]   (default 3 messages)
 set -u
 cd "$(dirname "$0")"
 MSGS=${1:-3}
@@ -36,4 +36,4 @@ docker logs pcli > uprobe_app_perl_cli.txt 2>&1
 sleep 2
 kill -INT "$BT" 2>/dev/null
 wait "$BT" 2>/dev/null
-echo "--- klaar: $BPF_LOG, uprobe_app_perl_srv.txt, uprobe_app_perl_cli.txt"
+echo "--- done: $BPF_LOG, uprobe_app_perl_srv.txt, uprobe_app_perl_cli.txt"

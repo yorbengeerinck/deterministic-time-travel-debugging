@@ -1,7 +1,7 @@
 """Controle: legt de recorder sendmmsg/recvmmsg vast, met de juiste bytes?
 
-Op een Linux-VM in /root/replay, als root: python3 mmsg_check.py
-recvmmsg gebruikt MSG_DONTWAIT, zodat de test nooit blijft hangen.
+On a Linux VM in /root/replay, as root: python3 mmsg_check.py
+recvmmsg uses MSG_DONTWAIT, so that the test never hangs.
 """
 import ctypes
 import os
@@ -14,7 +14,7 @@ import time
 from recfile import read_bin
 from replay import sessions_of
 
-# argument N: N berichten (standaard 3); meer dan MAX_MSGS in de recorder test de grens
+# argument N: N messages (default 3); more than MAX_MSGS in the recorder tests the limit
 COUNT = int(sys.argv[1]) if len(sys.argv) > 1 else 3
 MSGS = [b"aaaa-", b"bbbbbbbb-", b"cc"] if COUNT == 3 else [b"%03d-" % i for i in range(COUNT)]
 WHOLE = b"".join(MSGS)
@@ -63,7 +63,7 @@ finally:
 
 print(f"sendmmsg verstuurde {sent} berichten, recvmmsg ontving {got}")
 sess = sessions_of(read_bin("mmsg.bin"), os.getpid())
-print("opname compleet:", all(x["complete"] for x in sess if x["dir"] == "out"))
+print("recording complete:", all(x["complete"] for x in sess if x["dir"] == "out"))
 sent_bytes = b"".join(d for x in sess if x["dir"] == "out" for k, d, _ in x["segs"] if k == "send")
 recv_bytes = b"".join(d for x in sess if x["dir"] == "in" for k, d, _ in x["segs"] if k == "recv")
 ok = sent == len(MSGS) and sent_bytes == WHOLE and recv_bytes == WHOLE[:len(recv_bytes)] and recv_bytes

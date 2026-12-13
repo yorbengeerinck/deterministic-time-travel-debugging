@@ -1,13 +1,13 @@
-# Zelfde race als race_app.py, in Perl en zonder extra modules (rauwe RESP). Gebruik: perl race_app.pl PORT
+# Same race as race_app.py, in Perl without extra modules (raw RESP). Usage: perl race_app.pl PORT
 use strict;
 use warnings;
 use IO::Socket::INET;
 use POSIX qw(strftime);
 
-# THREADED=1: een thread per verzoek, elk met zijn eigen Redis-verbinding
+# THREADED=1: a thread per request, each with its own Redis connection
 use if $ENV{THREADED}, "threads";
 
-# REDIS_TLS=1: TLS naar Redis; TLS_CERT=pem: zelf HTTPS spreken (alleen testcertificaten, dus niet controleren)
+# REDIS_TLS=1: TLS to Redis; TLS_CERT=pem: speak HTTPS itself (test certificates only, so no verification)
 use if $ENV{REDIS_TLS} || $ENV{TLS_CERT}, "IO::Socket::SSL";
 
 sub connect_redis {

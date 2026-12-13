@@ -1,6 +1,6 @@
 // Stap 2a multishot accept: één SQE (IORING_ACCEPT_MULTISHOT) levert meerdere verbindingen. Recv en send gaan
-// ook via io_uring. Gebruik: ./uring_ext_macc PORT   (bouwen: gcc -O2 -Wall -o uring_ext_macc uring_ext_macc.c -luring)
-// user_data: onderste byte = soort (1 accept, 2 recv, 3 send), de rest het fd.
+// also through io_uring. Usage: ./uring_ext_macc PORT   (build: gcc -O2 -Wall -o uring_ext_macc uring_ext_macc.c -luring)
+// user_data: lowest byte = kind (1 accept, 2 recv, 3 send), the rest the fd.
 #include <arpa/inet.h>
 #include <liburing.h>
 #include <netinet/in.h>

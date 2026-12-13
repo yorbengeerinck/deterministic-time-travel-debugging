@@ -1,12 +1,12 @@
-"""Race-demo: twee services (A en B) verkopen tickets uit dezelfde voorraad in Redis.
+"""Race demo: two services (A and B) sell tickets from the same stock in Redis.
 
-Bug (bewust): check-then-act zonder lock. Lees voorraad, wacht heel even, schrijf terug.
-Als twee verzoeken tegelijk de voorraad lezen, worden er meer tickets verkocht dan er zijn.
-De wachttijd (SLEEP) maakt het venster groot genoeg om de race reproduceerbaar te maken; in productie is
-dat venster kleiner, maar dezelfde fout.
+Bug (deliberate): check-then-act without lock. Read the stock, wait a moment, write it back.
+If two requests read the stock at the same time, more tickets are sold than there are.
+The wait (SLEEP) makes the window large enough to reproduce the race; in production the window
+is smaller, but it is the same mistake.
 
-Gebruik: python3 race_app.py PORT   (PREFORK=N: N processen die op dezelfde poort accepteren;
-TLS_CERT=pem: HTTPS; REDIS_TLS=1: TLS naar Redis)
+Usage: python3 race_app.py PORT   (PREFORK=N: N processes that accept on the same port;
+TLS_CERT=pem: HTTPS; REDIS_TLS=1: TLS to Redis)
 """
 import http.server
 import os
@@ -17,18 +17,18 @@ import time
 
 import redis
 
-SLEEP = 0.005  # bewust groot venster voor de demo
+SLEEP = 0.005  # deliberately large window for the demo
 r = redis.Redis(host=os.environ.get("REDIS_HOST", "127.0.0.1"),
-                port=int(os.environ.get("REDIS_PORT", "6379")),  # replay: stub-poort
+                port=int(os.environ.get("REDIS_PORT", "6379")),  # replay: stub port
                 **({"ssl": True, "ssl_cert_reqs": "none"} if os.environ.get("REDIS_TLS") else {}))
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
-        stock = int(r.get("stock") or 0)  # 1. lees de voorraad
+        stock = int(r.get("stock") or 0)  # 1. read the stock
         if stock > 0:
-            time.sleep(SLEEP)              # 2. het andere verzoek leest nu dezelfde waarde
-            r.set("stock", stock - 1)     # 3. schrijf terug, zonder lock
+            time.sleep(SLEEP)              # 2. the other request now reads the same value
+            r.set("stock", stock - 1)     # 3. write back, without lock
             body = b"ok"
         else:
             body = b"sold-out"
@@ -44,8 +44,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
 if __name__ == "__main__":
     port = int(sys.argv[1])
     print(f"PIDS service={os.getpid()} port={port}", flush=True)
-    # standaard één verzoek tegelijk per service (dan is elke service op zichzelf deterministisch; de race zit
-    # tussen A en B). THREADED=1: meerdere threads en een connection pool, om replay --match inhoud te testen.
+    # by default one request at a time per service (then each service is deterministic on its own; the race is
+    # between A and B). THREADED=1: several threads and a connection pool, to test replay --match content.
     server = http.server.ThreadingHTTPServer if os.environ.get("THREADED") == "1" else http.server.HTTPServer
     httpd = server(("0.0.0.0", port), Handler)
     if os.environ.get("TLS_CERT"):
@@ -53,7 +53,7 @@ if __name__ == "__main__":
         ctx.load_cert_chain(os.environ["TLS_CERT"])
         httpd.socket = ctx.wrap_socket(httpd.socket, server_side=True)
     kids = []
-    for _ in range(int(os.environ.get("PREFORK", 1)) - 1):  # zoals gunicorn: forken na het binden
+    for _ in range(int(os.environ.get("PREFORK", 1)) - 1):  # like gunicorn: fork after binding
         pid = os.fork()
         if pid == 0:
             kids = []

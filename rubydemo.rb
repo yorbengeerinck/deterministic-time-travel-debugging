@@ -1,4 +1,4 @@
-# Testdienst in Ruby. Gebruik:
+# Test service in Ruby. Usage:
 #   ruby rubydemo.rb server PORT CONNS
 #   ruby rubydemo.rb client PORT MSGS HOST
 require 'socket'
@@ -25,8 +25,8 @@ elsif mode == 'client'
   msgs.times { |j| s.write("r bericht #{j}") }
   s.write('x' * 200)
   s.close
-  puts "klaar: 1 client, #{msgs} berichten"
+  puts "done: 1 client, #{msgs} messages"
 else
-  warn 'gebruik: ruby rubydemo.rb server PORT CONNS | client PORT MSGS HOST'
+  warn 'usage: ruby rubydemo.rb server PORT CONNS | client PORT MSGS HOST'
   exit 2
 end

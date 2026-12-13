@@ -1,8 +1,8 @@
 #!/bin/bash
-# Proof-of-concept: uprobes op libc terwijl drie testdiensten draaien:
-#   1. Python: testservice.py met 10 clients (aparte processen)
-#   2. C: tsrv (server) en tcli (client met 4 threads), zelfde binary onder twee namen
-# Probes staan in trace.bt. Draai met: sudo bash run_uprobe_poc.sh   (bpftrace vereist root)
+# Proof of concept: uprobes on libc while three test services run:
+#   1. Python: testservice.py with 10 clients (separate processes)
+#   2. C: tsrv (server) and tcli (client with 4 threads), same binary under two names
+# Probes are in trace.bt. Run with: sudo bash run_uprobe_poc.sh   (bpftrace needs root)
 set -u
 cd "$(dirname "$0")"
 BPF_LOG=uprobe_bpf.txt

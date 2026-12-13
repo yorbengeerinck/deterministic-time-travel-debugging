@@ -1,5 +1,5 @@
-// Stap 3 buffergroepen: de server ontvangt via io_uring met een ring-buffergroep (IOSQE_BUFFER_SELECT). De kernel
-// kiest de buffer; de app leest het bid uit de completion (cqe->flags >> 16). Gebruik: ./uring_ext_buf PORT
+// Step 3 buffer groups: the server receives through io_uring with a ring buffer group (IOSQE_BUFFER_SELECT). The kernel
+// picks the buffer; the app reads the bid from the completion (cqe->flags >> 16). Usage: ./uring_ext_buf PORT
 // (bouwen: gcc -O2 -Wall -o uring_ext_buf uring_ext_buf.c -luring)
 #include <arpa/inet.h>
 #include <liburing.h>

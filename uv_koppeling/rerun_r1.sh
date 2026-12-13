@@ -1,5 +1,5 @@
 #!/bin/bash
-# Herhaalt de replay van race_pool_r1 met tap-labels (standaard), om te zien of de lege antwoorden terugkomen.
+# Repeats the replay of race_pool_r1 with tap labels (default), to see whether the empty answers come back.
 cd /root/uv_koppeling || exit 1
 redis-server --port 6490 --daemonize yes --save "" --appendonly no --dir /root/uv_koppeling --logfile /root/uv_koppeling/redis6490.log
 sleep 1
@@ -14,7 +14,7 @@ for i in 1 2 3 4; do
     --check "redis-cli -p 6490 get stock" --tap /root/uv_koppeling/uvtap > "rr1_$i.log" 2>&1
   pkill -INT uvtap
   sleep 1
-  echo "run $i: $(grep -h doorgelaten "rr1_$i.log") | $(grep -h CLUSTER "rr1_$i.log") | lege antwoorden: $(grep -c "replay b''" "rr1_$i.log")"
+  echo "run $i: $(grep -h "let through" "rr1_$i.log") | $(grep -h CLUSTER "rr1_$i.log") | empty answers: $(grep -c "replay b''" "rr1_$i.log")"
 done
 redis-cli -p 6490 shutdown nosave 2>/dev/null
 echo KLAAR

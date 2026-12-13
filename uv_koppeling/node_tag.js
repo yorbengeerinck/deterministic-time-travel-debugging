@@ -1,17 +1,17 @@
-// Node-preload voor de replay: vertelt voor welk inkomend HTTP-verzoek elke uitgaande write gebeurt.
-// Een event loop bedient alle verzoeken in één thread; uit de opname alleen is dat niet af te leiden.
+// Node preload for the replay: says for which incoming HTTP request every outgoing write happens.
+// An event loop serves all requests in one thread; from the recording alone this cannot be derived.
 //
-// Gebruik: node --require ./node_tag.js service.js
+// Usage: node --require ./node_tag.js service.js
 //
-// Elk 'request' van een http(s)-server loopt in een AsyncLocalStorage-context met de clientsocket; promises,
-// timers en socket-callbacks die de handler start, erven die. Schrijft de service binnen zo'n context naar een
-// andere socket (bv. Redis), dan stuurt de preload eerst een UDP-label:
-//   DTRTAG <uitgaande fd> <uitgaande lokale poort> <inkomende fd> <poort van de client>
-// Bij de opname gaat het naar het discard-adres (poort 9): de recorder ziet het als gewoon verkeer en
-// sessions_of leest het. Bij de replay gaat het naar DTR_TAG_ADDR=host:poort, waar de replay het live gebruikt.
+// Every 'request' of an http(s) server runs in an AsyncLocalStorage context with the client socket; promises,
+// timers and socket callbacks started by the handler inherit it. When the service writes to another socket (e.g.
+// Redis) inside such a context, the preload first sends a UDP label:
+//   DTRTAG <outgoing fd> <outgoing local port> <incoming fd> <port of the client>
+// While recording it goes to the discard address (port 9): the recorder sees it as ordinary traffic and
+// sessions_of reads it. During replay it goes to DTR_TAG_ADDR=host:port, where the replay uses it live.
 //
-// shortcut: alleen http- en https-servers; een rauwe net-server of een TLS-client naar de afhankelijkheid wordt
-// niet gelabeld. Uitbreiden als zo'n service opduikt.
+// shortcut: only http and https servers; a raw net server or a TLS client to the dependency is not
+// labelled. Extend when such a service shows up.
 "use strict";
 const { AsyncLocalStorage } = require("async_hooks");
 const dgram = require("dgram");
@@ -23,9 +23,9 @@ const tls = require("tls");
 const als = new AsyncLocalStorage();
 const [tagHost, tagPort] = (process.env.DTR_TAG_ADDR || "127.0.0.1:9").split(":");
 const tagSock = dgram.createSocket("udp4");
-tagSock.on("error", () => {}); // een verloren label mag de service nooit doen stoppen
+tagSock.on("error", () => {}); // a lost label must never stop the service
 tagSock.unref();
-// Eerste datagram alvast verzenden: het allereerste verzenden van een nog niet gebonden socket wordt anders niet opgenomen.
+// Send a first datagram right away: the very first send of a not yet bound socket is otherwise not recorded.
 tagSock.send(Buffer.from("DTRHELLO\n"), Number(tagPort), tagHost);
 
 function fdOf(sock) {
@@ -40,13 +40,13 @@ function label(out, inbound) {
   tagSock.send(msg, Number(tagPort), tagHost);
 }
 
-// TLS aan de serverkant. Node leest HTTP-invoer normaal via de native parser, die dan de TLS-handle rechtstreeks leest
-// en de ontsleutelde data nooit als 'data'-event geeft. We zetten _consumed vóór de listeners draaien: dan gaat de data
-// via 'data', waar we meekijken. De recorder ziet alleen versleutelde bytes, dus de ontsleutelde inhoud gaat via UDP
-// (DTRPLAIN) naar dezelfde ontvanger als de labels; sessions_of gebruikt die in plaats van de kernelbytes.
-const PLAIN_CHUNK = 7000; // de recorder bewaart hoogstens 8 KB per gebeurtenis
+// TLS on the server side. Node normally reads HTTP input through the native parser, which reads the TLS handle directly
+// and never gives the decrypted data as a 'data' event. We set _consumed before the listeners run: then the data goes
+// through 'data', where we watch. The recorder only sees encrypted bytes, so the decrypted content goes over UDP
+// (DTRPLAIN) to the same receiver as the labels; sessions_of uses it instead of the kernel bytes.
+const PLAIN_CHUNK = 7000; // the recorder keeps at most 8 KB per event
 function plainSend(sock, dir, data) {
-  if (process.env.DTR_NOPLAIN) // bij de replay niet nodig, en te veel UDP voor de ontvanger
+  if (process.env.DTR_NOPLAIN) // not needed during replay, and too much UDP for the receiver
     return;
   const fd = fdOf(sock);
   if (fd < 0)
@@ -62,13 +62,13 @@ function tlsTap(sock) {
   if (sock._dtrPlain || !sock._handle)
     return;
   sock._dtrPlain = true;
-  sock._handle._consumed = true; // http leest dan via 'data' in plaats van de native parser
+  sock._handle._consumed = true; // http then reads through 'data' instead of the native parser
 }
-// Uitgaande TLS-verbindingen (bv. naar Redis met TLS): de client praat zelf TLS, dus de plaintext is hier beschikbaar.
+// Outgoing TLS connections (e.g. to Redis with TLS): the client speaks TLS itself, so the plaintext is available here.
 const tlsConnect = tls.connect;
 tls.connect = function (...args) {
   const sock = tlsConnect.apply(this, args);
-  sock._dtrPlain = true; // schrijfacties en ontvangen data worden als DTRPLAIN opgenomen
+  sock._dtrPlain = true; // writes and received data are recorded as DTRPLAIN
   return sock;
 };
 
@@ -90,10 +90,10 @@ for (const Server of [http.Server, https.Server]) {
   };
 }
 
-// De Date-header komt in Node van een cache die op een timer ververst, niet van de klok van het antwoord. Zet hem zelf
-// op het moment dat de headers weggaan, uit de klok die het verzoek op dat moment ziet (bij de replay de opgenomen tijd).
-// Bij de replay (DTR_DATE_FILE) staat per clientpoort de opgenomen Date-seconde in dat bestand; dan is de header exact
-// de opgenomen. Bij de opname (of zonder die variabele) is het de echte tijd.
+// In Node the Date header comes from a cache refreshed on a timer, not from the clock of the answer. Set it ourselves
+// at the moment the headers leave, from the clock the request sees at that moment (during replay the recorded time).
+// During replay (DTR_DATE_FILE) the recorded Date second per client port is in that file; then the header is exactly
+// the recorded one. During recording (or without that variable) it is the real time.
 const fs = require("fs");
 const dateFd = process.env.DTR_DATE_FILE ? fs.openSync(process.env.DTR_DATE_FILE, "r") : -1;
 function replayedDate(sock) {
@@ -119,15 +119,15 @@ net.Socket.prototype.write = function (...args) {
     const data = Buffer.isBuffer(args[0]) ? args[0] : Buffer.from(String(args[0]), typeof args[1] === "string" ? args[1] : "utf8");
     if (fdOf(this) >= 0)
       plainSend(this, "S", data);
-    else // nog niet verbonden (uitgaande TLS): opnemen zodra de verbinding er is, vóór de data
-      this.once("connect", () => plainSend(this, "S", data)); // fd bestaat pas na de TCP-connect, vóór de SSL_write
+    else // not connected yet (outgoing TLS): record as soon as the connection is there, before the data
+      this.once("connect", () => plainSend(this, "S", data)); // fd only exists after the TCP connect, before SSL_write
   }
   const inbound = als.getStore();
   if (inbound && inbound !== this) {
     if (this.localPort) {
       label(this, inbound);
     } else {
-      // nog aan het verbinden: de schrijfactie uitstellen tot na het label, zodat het label altijd vóór de data komt
+      // still connecting: delay the write until after the label, so that the label always precedes the data
       this.once("connect", () => { label(this, inbound); write.apply(this, args); });
       return true;
     }

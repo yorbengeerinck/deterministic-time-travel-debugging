@@ -1,10 +1,10 @@
-"""Cross-host controle zonder gedeelde klok.
+"""Cross-host check without shared clock.
 
-Elke host heeft een eigen monotone klok, dus tijdstempels van twee hosts zijn niet vergelijkbaar.
+Every host has its own monotonic clock, so timestamps of two hosts cannot be compared.
 We koppelen daarom op de inhoud van de stroom: de bytes die de client-host verstuurde moeten
-in dezelfde volgorde bij de server-host aankomen. Dat is een causale controle die geen klok nodig heeft.
+arrive in the same order at the server host. That is a causal check that needs no clock.
 
-Gebruik: python3 xhost_check.py <client-bpf-uitvoer> <server-bpf-uitvoer>
+Usage: python3 xhost_check.py <client bpf output> <server bpf output>
 """
 import sys
 
@@ -12,7 +12,7 @@ from bpf_to_trace import parse
 
 
 def stream(trace, kind, node):
-    """Samengevoegde data van alle events van één kant, in opname-volgorde van die host."""
+    """Concatenated data of all events of one side, in recording order of that host."""
     return b"".join(
         e["payload"]["data"].encode("utf-8", "replace")
         for e in trace if e["node"] == node and e["kind"] == kind
@@ -20,10 +20,10 @@ def stream(trace, kind, node):
 
 
 def causal_violations(client_trace, server_trace):
-    """Per recv-event: de send die die bytes verstuurde mag niet later in TAI-tijd liggen.
+    """Per recv event: the send that sent these bytes must not be later in TAI time.
 
-    Koppeling via cumulatieve byte-offset (stroomvolgorde), dus zonder gedeelde klok in de events.
-    Rapporteert het aantal schendingen en de grootste afwijking in milliseconden (kloksynchronisatie).
+    Linked through the cumulative byte offset (stream order), so without a shared clock in the events.
+    Reports the number of violations and the largest deviation in milliseconds (clock synchronisation).
     """
     sends = [e for e in client_trace if e["kind"] == "send" and "tai" in e["payload"]]
     recvs = [e for e in server_trace if e["kind"] == "recv" and "tai" in e["payload"]]
@@ -37,7 +37,7 @@ def causal_violations(client_trace, server_trace):
     cum = 0
     for e in recvs:
         cum += e["payload"]["len"]
-        # eerste send waarvan het einde de ontvangen bytes dekt
+        # first send whose end covers the received bytes
         send_tai = next((t for end, t in ends if end >= cum), None)
         if send_tai is None:
             continue
@@ -70,5 +70,5 @@ if __name__ == "__main__":
         client = parse(f.read())
     with open(sys.argv[2], encoding="utf-8", errors="replace") as f:
         server = parse(f.read())
-    # de rol van elke host komt uit de events, dus de client-host heeft 'client' en de server-host 'server'
+    # the role of every host comes from the events, so the client host has 'client' and the server host 'server'
     print(check(client, server))

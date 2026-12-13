@@ -1,8 +1,8 @@
-// Service voor de cluster-replay (replay_cluster.py): twee achtergrond-goroutines die een gedeelde lijst vullen met hun
-// id en time.Now(), en een HTTP-handler die een hash van die lijst teruggeeft. Alle gedeelde stappen gaan via
-// time.DtrSyncAuto, zodat de recorder de volgorde van de beurten vastlegt en replay die herhaalt.
+// Service for the cluster replay (replay_cluster.py): two background goroutines that fill a shared list with their id
+// and time.Now(), and an HTTP handler that returns a hash of that list. All shared steps go through
+// time.DtrSyncAuto, so that the recorder records the order of the turns and the replay repeats it.
 //
-// Bouwen (op testDTTD): go build -tags dtr -overlay overlay.json -o bgsvc .   (overlay: time + net/http, zie run_cluster.sh)
+// Build (on the test machine): go build -tags dtr -overlay overlay.json -o bgsvc .   (overlay: time + net/http, see run_cluster.sh)
 package main
 
 import (

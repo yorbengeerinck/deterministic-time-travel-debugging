@@ -2,7 +2,7 @@
 # Tracer (trace_sys.bt) draait op beide hosts. Resultaten: xhost_<taal>_164.txt (client) en xhost_<taal>_163.txt (server).
 $ErrorActionPreference = "Continue"
 $k = "$env:USERPROFILE\.ssh\tracekey"
-$proj = "C:\Users\yorbe\Desktop\Deterministische Time-Travel Debugging voor Gedistribueerde Systemen"
+$proj = "$PSScriptRoot"
 $srvIp = "172.16.120.163"; $cliIp = "172.16.120.164"
 $o = @("-o", "StrictHostKeyChecking=no", "-i", $k)
 
@@ -13,7 +13,7 @@ foreach ($ip in $srvIp, $cliIp) {
     ssh @o "root@$ip" 'cd /root/godemo && go build -o /root/tgo . && cd /root && gcc -O0 -pthread -o tsrv tcpdemo.c && cp tsrv tcli && echo bouwen-ok' 2>&1
 }
 
-# taal, poort, server-commando, client-commando (HOST wordt ingevuld)
+# language, port, server command, client command (HOST is filled in)
 $langs = @(
   @{ n = "python"; p = 39801; s = "python3 pydemo.py server 39801 1"; c = "python3 pydemo.py client 39801 3 HOST" },
   @{ n = "perl";   p = 39802; s = "perl perldemo.pl server 39802 1";  c = "perl perldemo.pl client 39802 3 HOST" },

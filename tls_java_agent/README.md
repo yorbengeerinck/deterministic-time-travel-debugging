@@ -1,118 +1,82 @@
-# Java TLS-opname: plaintext via een eigen -javaagent
+# Java TLS recording: plaintext through a -javaagent
 
-Eigen opnamelaag, los van de kernel-recorder. Hookt `sun.security.ssl.SSLEngineImpl` (6-argument wrap en unwrap)
-en schrijft de plaintext weg in het recordformaat van `recfile.py` (zelfde kop van 40 bytes, kind 1 = send, 2 = recv,
-fd = id van de SSL-engine). Daardoor leest de bestaande replay-tooling dezelfde bestanden.
+A recording layer for Java, separate from the kernel recorder. It hooks `sun.security.ssl.SSLEngineImpl` (the
+6-argument `wrap` and `unwrap`) and `SSLSocketImpl$AppInputStream`/`$AppOutputStream`, and reports the plaintext to the
+kernel recorder through the side channel (`DTRTLS`/`DTRPLAIN`), or writes it in the record format of `recfile.py` (the
+same 40-byte header, kind 1 = send, 2 = recv). Either way the existing replay tools read it.
 
-## Bouwen (op de VM, JDK 21)
+## Build (JDK 21)
 
     javac --add-exports java.base/jdk.internal.org.objectweb.asm=ALL-UNNAMED -d out dtr/*.java
     jar --create --file dtr-agent.jar --manifest MANIFEST.MF -C out .
 
-## Draaien
+## Run
 
-    DTR_JAVA_REC=/root/javatls/rec.bin java --add-exports java.base/jdk.internal.org.objectweb.asm=ALL-UNNAMED \
-        -javaagent:dtr-agent.jar -cp ... MijnApp
+    DTR_TAG_ADDR=127.0.0.1:9 java --add-exports java.base/jdk.internal.org.objectweb.asm=ALL-UNNAMED \
+        --add-opens java.base/sun.security.ssl=ALL-UNNAMED --add-opens java.base/java.net=ALL-UNNAMED \
+        --add-opens java.base/java.io=ALL-UNNAMED -javaagent:dtr-agent.jar -cp ... MyApp
 
-`--add-exports` moet op de commandoregel: het `Add-Exports`-attribuut in het manifest werkt niet voor `-javaagent`.
-Zonder die vlag faalt de transformer met `IllegalAccessError` (de JVM slikt dat stil in, nu wordt het afgedrukt).
+`--add-exports` must be on the command line: the `Add-Exports` attribute in the manifest does not work for
+`-javaagent`. Without the flag the transformer fails with `IllegalAccessError`, which the JVM swallows silently (the
+agent now prints it).
 
-## Getest
+Without `DTR_TAG_ADDR` the agent writes its own recording file (`DTR_JAVA_REC=path`) instead of using the side channel.
 
-- `HttpsServer` (com.sun.net.httpserver, gebruikt SSLEngine): `GET / HTTP/1.1` komt als `recv` binnen, de respons
-  (`HTTP/1.1 200 OK` en body `ECHO-JAVA`) als twee `send`-records. Gelezen met `recfile.read_bin`.
+## Incoming TLS (SSLSocket)
 
-- `SSLServerSocket`/`SSLSocket` (`SSLSocketImpl$AppOutputStream.write`, `$AppInputStream.read`): een Echo met
-  `SSLServerSocket` geeft `recv` `hallo socket` en `send` `ECHO hallo socket`. Het socket-object (via `this$0`) is de
-  id, dus beide richtingen krijgen dezelfde fd. Het SSLEngine-pad werkte ook na deze wijziging (regressie).
+With `DTR_TAG_ADDR=127.0.0.1:9` the agent sends `DTRTLS <fd>` and `DTRPLAIN R|S <fd> <length>\n<bytes>` over UDP, exactly
+like `node_tag.js` and the Go tag. The kernel recorder stores those datagrams as sends of the process, and
+`sessions_of` attaches the plaintext to the TLS connection. The fd comes from `BaseSSLSocketImpl.self` ->
+`Socket.impl` -> `SocketImpl.fd`. For a socket created with `createSocket(host, port)` the fd is two levels deeper
+(SSLSocketImpl -> SocksSocketImpl -> NioSocketImpl); `Dtr.kernelFd` walks that chain.
 
-## Integratie met de replay (SSLSocket): werkt
+Tested: an echo service with the agent, `openssl s_client` sends `hello recorder`. The recording contains `DTRTLS 10`,
+`DTRPLAIN R 10 15` and `DTRPLAIN S 10 20` on fd 10, and `replay.py` (speaking TLS to the Java service) compares one
+incoming connection with zero differences.
 
-Met `DTR_TAG_ADDR=127.0.0.1:9` stuurt de agent geen eigen opnamebestand maar `DTRTLS <fd>` en
-`DTRPLAIN R|S <fd> <lengte>\n<bytes>` via UDP, precies zoals node_tag.js en tls_go_java. De kernel-recorder legt die
-datagrammen vast als sends van het proces, en de bestaande `sessions_of` koppelt de plaintext aan de TLS-verbinding.
-De fd komt van `BaseSSLSocketImpl.self` -> `Socket.impl` -> `SocketImpl.fd`.
+## Outgoing TLS (Java client to a TLS dependency)
 
-Getest (10 december 2026, testDTTD):
-- `recorder -p java`, Echo-service met de agent, `openssl s_client` stuurt `hallo recorder`. De opname bevat
-  `DTRTLS 10`, `DTRPLAIN R 10 15` en `DTRPLAIN S 10 20` op fd 10 (de TLS-verbinding).
-- `replay.py tls_rec.bin --pid <java> --port 7450 --cmd "java ... Echo {port}"`: 1 inkomende verbinding vergeleken,
-  0 verschillend. De replay praat zelf TLS naar de Java-service en de antwoorden kloppen.
+`test/Client.java` (port 8700, talks through an SSLSocket to a TLS dependency on `DEP_PORT`) and `test/Dep.java` (a TLS
+echo that answers `+OK <line>`). Tested: 20 of 20 requests; replay with `--env DEP_PORT={stub} --env DEP_PLAIN=1`:
+outgoing 20 of 20 and incoming 20 of 20 identical.
 
-Starten: `java --add-exports java.base/jdk.internal.org.objectweb.asm=ALL-UNNAMED --add-opens java.base/sun.security.ssl=ALL-UNNAMED --add-opens java.base/java.net=ALL-UNNAMED --add-opens java.base/java.io=ALL-UNNAMED -javaagent:dtr-agent.jar ...`
+## The SSLEngine path linked to the kernel fd
 
-## Nog niet gedekt
+`SocketChannelImpl.read/write` (sun.nio.ch) set the fd of the channel per thread. An `unwrap` gets the fd of the last
+read on that thread; a `wrap` without an fd waits as pending until the next channel write on that thread (the
+ciphertext of that wrap). That way the engine gets an fd and its plaintext goes to the recorder.
 
-- De Java-Redis-client met TLS in de race-demo is nog niet met deze agent getest (alleen de Echo).
-- `AppOutputStream.write(int)` en `AppInputStream.read()` (één byte) worden niet geraakt: die lopen niet via de
-  array-variant die gehookt is. Bij een `read()` met één byte in een lus ontbreekt dan data. Te fixen als dat in een
-  echte app voorkomt.
-- Het SSLEngine-pad (HttpsServer) schrijft nog een eigen bestand (`DTR_JAVA_REC`). De engine kent het socket niet, dus
-  er is geen kernel-fd en het is niet in de replay geintegreerd. SSLSocket-pad (inkomend en uitgaand) is wel
-  geintegreerd, zie hieronder.
-- Exceptions tijdens wrap/unwrap of read laten de stapel van `Dtr` achter (geen try/finally). Gevolg: een latere
-  aanroep op dezelfde thread kan verkeerd gekoppeld worden.
+Tested: `HttpsServer` (`test/Https.java`), one request identical in replay; 10 concurrent requests on one thread
+identical (incoming 10 of 10), with the clock shim and `-Djava.net.preferIPv4Stack=true`.
 
-## Uitgaande TLS (Java-client naar een TLS-afhankelijkheid): werkt
+Limit: when one thread processes several connections interleaved (read A, read B, unwrap A), the next read links the
+unwrap to the wrong fd. It did not happen in the test with 10 requests on one thread, but it is not excluded.
 
-`test/Client.java` (port 8700, praat via SSLSocket met een TLS-afhankelijkheid op DEP_PORT) en `test/Dep.java`
-(TLS-echo die `+OK <regel>` antwoordt). Dezelfde opnamemethode als bij inkomend: `DTR_TAG_ADDR`, en de kernel-recorder
-met `-p java`.
+## Labels without the clock shim (DTRTAG)
 
-Getest (10 december 2026): 20 van 20 verzoeken goed. De opname bevat per verzoek `DTRTLS <fd>`, `DTRPLAIN S <fd>`
-(het verzoek) en `DTRPLAIN R <fd>` (het antwoord) op de uitgaande TLS-verbinding. Replay met
-`--env DEP_PORT={stub} --env DEP_PLAIN=1`: uitgaand 20 van 20 identiek, inkomend 20 van 20 identiek.
+The agent also sends `DTRTAG <outgoing fd> <outgoing local port> <incoming fd> <client port>` for every write to a
+dependency, and `DTRHELLO` on start-up, in the format of `node_tag.js` and the Go tag, so the replay knows the owner of
+every request without the clock shim.
 
-De fd van een SSLSocket gemaakt met `createSocket(host, poort)` zit twee lagen dieper dan bij `createSocket(socket, ...)`:
-SSLSocketImpl -> SocksSocketImpl (DelegatingSocketImpl) -> delegate (NioSocketImpl) met de fd. `Dtr.kernelFd` loopt die
-keten af.
+- Incoming request: `SocketChannelImpl.read` sets the incoming fd and client port per thread (HttpServer, Netty). Plain
+  `java.net.ServerSocket` is covered by registering the fds returned by `NioSocketImpl.accept`.
+- Outgoing: `NioSocketImpl.write` (java.net.Socket, for example Redis) labels every write. A TLS socket labels per
+  application write in `Dtr.send`, not per TLS record. Plain outgoing channels are labelled in
+  `SocketChannelImpl.write`.
+- One label per write, not per connection: a `GET` and a `SET` on the same connection each get a label. With one label
+  per connection the replay gave a `SET` answer to a `GET` and the body came back empty.
+- Closing: `NioSocketImpl.close` and `SocketChannelImpl.implCloseSelectableChannel` remove the fd from the
+  registrations, so a reused fd does not inherit old state.
+- SSL over an outgoing channel (SSLEngine client, `test/ChanSSL.java`): one label per application write; handshake
+  writes get no label.
+- Hooks never throw: an error is reported on stderr and in `DTR_LOG` (when set), and the application continues.
 
-## SSLEngine-pad gekoppeld aan de kernel-fd
+Tested: `jrace.sh 100` (RaceApp, two services, `THREADED=1`, Redis), three times, recording and replay without the clock
+shim: every time 200 of 200 Redis requests in order, bodies identical, final state equal.
 
-`SocketChannelImpl.read/write` (sun.nio.ch) zetten per thread de fd van het kanaal. Een unwrap krijgt de fd van de
-laatste read op die thread; een wrap zonder fd wacht als pending tot de eerstvolgende channel-write op die thread (dat
-is het ciphertext van die wrap). Zo krijgt de engine een fd en gaat de plaintext als DTRTLS/DTRPLAIN naar de recorder.
+## Not covered
 
-Getest (10 december 2026): HttpsServer (`test/Https.java`), 1 verzoek identiek in de replay; 10 gelijktijdige verzoeken
-op één thread identiek (inkomend 10 van 10). Replay met de klok-shim (`--shim replay_clock.so`) en
-`-Djava.net.preferIPv4Stack=true`.
-
-Opnemen: `LD_PRELOAD=replay_clock.so RECORD_CLOCK_FILE=<opname>.clock` voor de klok, `DTR_TAG_ADDR`, en `-p java` op de
-recorder.
-
-Grens: als één thread meerdere verbindingen door elkaar verwerkt (bv. read A, read B, unwrap A), koppelt de
-eerstvolgende read de unwrap aan de verkeerde fd. In de test met 10 verzoeken op één thread kwam dat niet voor, maar
-het is niet gegarandeerd uitgesloten.
-
-## Java zonder klok-shim: labels (DTRTAG)
-
-De agent stuurt ook `DTRTAG <uitgaande fd> <uitgaande lokale poort> <inkomende fd> <clientpoort>` per schrijfactie
-naar een afhankelijkheid, en bij het opstarten `DTRHELLO`. Die volgen het formaat van node_tag.js en tag.go, zodat de
-replay de eigenaar van elk verzoek kent zonder klok-shim.
-
-- Inkomend verzoek: `SocketChannelImpl.read` zet per thread de inkomende fd en clientpoort (HttpServer, Netty).
-- Uitgaand: `NioSocketImpl.write` (java.net.Socket, bv. Redis) labelt elke schrijfactie. Een TLS-socket labelt per
-  app-write in `Dtr.send`, niet per TLS-record.
-- Eén label per schrijfactie, niet per verbinding: een GET en een SET op dezelfde verbinding krijgen elk een label.
-  (Met één label per verbinding gaf de replay een SET-antwoord aan een GET en werd de body leeg.)
-- Hooks gooien nooit door: een fout wordt gemeld op stderr en in `DTR_LOG` (als dat gezet is), en de app loopt door.
-
-Getest (10 december 2026): `jrace.sh 100` (RaceApp, 2 services, THREADED=1, Redis), 3 keer: opname en replay zonder
-klok-shim. Telkens 200 van 200 Redis-verzoeken in volgorde, bodies identiek en de eindstand gelijk.
-
-Plain `java.net.ServerSocket` als inkomend kanaal: de agent registreert de fd's die `NioSocketImpl.accept` oplevert, en
-een read op zo'n fd zet de inkomende context. Getest met `test/Client.java` (20 verzoeken): 20 DTRTAG-labels, en de
-replay zonder klok-shim is identiek (uitgaand 20 van 20, inkomend 20 van 20).
-
-Uitgaande channels: `SocketChannelImpl.write` labelt een plain uitgaand kanaal per schrijfactie (test/ChanOut.java,
-20 verzoeken: 20 labels, replay uitgaand 20 van 20 en inkomend 20 van 20 identiek, met klok-shim voor de Date-header).
-Een read op zo'n uitgaand kanaal verandert de inkomende context niet.
-
-Sluiten: `NioSocketImpl.close` en `SocketChannelImpl.implCloseSelectableChannel` halen de fd uit de registraties, zodat
-een hergebruikte fd geen oude status erft.
-
-SSL over een uitgaand channel (SSLEngine-client, test/ChanSSL.java): één label per app-write. De handshake-writes
-krijgen geen label, omdat de engine heeft gewrapt (thread-vlag WRAPPED) en er geen pending plaintext is. Een
-schrijfactie op een ander kanaal dan de inkomende verbinding markeert dat kanaal als uitgaand, ook tijdens de
-handshake. Getest: 10 verzoeken, 10 labels; replay uitgaand 10 van 10 en inkomend 10 van 10 identiek. De replay
-gebruikt TLS_CERT/TLS_KEY uit de omgeving van replay.py (de stub spreekt TLS terug); play_outbound_order doet dat nu ook.
+- `AppOutputStream.write(int)` and `AppInputStream.read()` (single byte) are not hooked; a byte-by-byte read loop would
+  miss data.
+- Exceptions during `wrap`/`unwrap` or `read` can leave the agent's per-thread stack behind (no try/finally), so a later
+  call on the same thread could be linked wrongly.

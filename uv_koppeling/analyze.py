@@ -1,15 +1,15 @@
-"""Vergelijkt vier koppelregels op de libuv-tap (uvtap, zonder instrumentatie in de app) met het orakel.
-Gebruik: python3 analyze.py NAAM   (leest NAAM_tap.txt en NAAM_labels.txt)
+"""Compares four linking rules on the libuv tap (uvtap, no instrumentation in the app) with the oracle.
+Usage: python3 analyze.py NAME   (reads NAME_tap.txt and NAME_labels.txt)
 
 Soorten gebeurtenissen uit uvtap (kind): 1 leesbericht (R), 2/3 schrijfactie (W), 4 sluiten (C),
-5 uv_tcp_connect (K, uitgaande verbinding), 6 uv_accept (K, inkomende klant).
+5 uv_tcp_connect (K, outgoing connection), 6 uv_accept (K, incoming client).
 Klanten zijn de geaccepteerde verbindingen (6); afhankelijkheden de uitgaande (5). Beide op stream-pointer,
-want fd's worden hergebruikt. Elke uitgaande RESP-schrijf (begint met '*') krijgt een eigenaar, in deze volgorde:
-  sync:   uv__read zit op een klant (cur) op het moment van de schrijf
-  verbinding: de klant die bezig was (cur) toen de uitgaande verbinding werd aangemaakt
-  geleerd: de laatste sync-eigenaar van die verbinding, mits die klant nog op antwoord wacht
-  fifo:   de oudste klant die een leesbericht heeft maar nog geen antwoord
-Orakel: de k-de node_tag-label op uitgaande fd F noemt de juiste klant-fd (alleen voor de meting).
+because fds are reused. Every outgoing RESP write (starts with '*') gets an owner, in this order:
+  sync:   uv__read is on a client (cur) at the moment of the write
+  connection: the client being served (cur) when the outgoing connection was made
+  learned: the last sync owner of that connection, if that client still waits for an answer
+  fifo:   the oldest client that has a read but no answer yet
+Oracle: the k-th node_tag label on outgoing fd F names the right client fd (for the measurement only).
 """
 import sys
 from collections import defaultdict
@@ -31,9 +31,9 @@ for line in open(f"{name}_labels.txt"):
 
 clients = {}     # stream -> klant-fd, vanaf accept
 deps = set()     # uitgaande verbindingen (connect), vanaf connect
-conn_owner = {}  # uitgaande stream -> klant-fd die bezig was bij aanmaken
+conn_owner = {}  # outgoing stream -> client fd being served when it was made
 learned = {}     # uitgaande stream -> klant-fd van de laatste sync-schrijf
-pending = []     # (stream, fd) klantlezingen zonder antwoord, oudste eerst
+pending = []     # (stream, fd) client reads without answer, oldest first
 done = set()
 seq = defaultdict(int)
 res = defaultdict(lambda: defaultdict(int))
@@ -50,11 +50,11 @@ for e in ev:
         conn_owner[s] = e["curfd"] if e["cur"] != "0" and e["cur"] in clients else None
     elif k == 1:  # R: leesbericht
         if s in clients and e["fd"] >= 0:
-            clients[s] = e["fd"]  # fd is bij accept nog niet altijd gezet
+            clients[s] = e["fd"]  # fd is not always set yet at accept
         if s in clients and s not in done and all(x[0] != s for x in pending):
             pending.append((s, clients[s]))
     elif k in (2, 3):
-        if e["hexdata"].startswith("485454") and s in clients:  # HTTP-antwoord naar de klant
+        if e["hexdata"].startswith("485454") and s in clients:  # HTTP answer to the client
             done.add(s)
             pending[:] = [x for x in pending if x[0] != s]
         elif e["hexdata"].startswith("2a") and s in deps:  # uitgaande RESP-schrijf
@@ -75,7 +75,7 @@ for e in ev:
             stats["uitgaande schrijven"] += 1
             stats["sync (uv__read op klant)"] += int(sync)
             if truth is None:
-                stats["zonder orakel-label"] += 1
+                stats["without oracle label"] += 1
                 continue
             order = ["sync", "verbinding", "geleerd", "fifo"]
             for rule in order:

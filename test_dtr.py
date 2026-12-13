@@ -1,4 +1,4 @@
-"""Tests voor determinisme, time-travel en replay."""
+"""Tests for determinism, time travel and replay."""
 import copy
 import os
 import tempfile
@@ -25,15 +25,15 @@ def opname(sim):
 
 
 class DeterminismTests(unittest.TestCase):
-    def test_zelfde_seed_zelfde_trace(self):
+    def test_same_seed_same_trace(self):
         self.assertEqual(trace_hash(run_full(7).trace), trace_hash(run_full(7).trace))
 
-    def test_checkpoints_veranderen_de_trace_niet(self):
+    def test_checkpoints_do_not_change_trace(self):
         self.assertEqual(run_full(3, 1).trace, run_full(3, 1000).trace)
 
 
 class TimeTravelTests(unittest.TestCase):
-    def test_goto_gelijk_aan_vooruit_spelen(self):
+    def test_goto_equals_playing_forward(self):
         n = len(run_full(3).trace)
         for k in (1, n // 2, n - 1):
             fresh = build(3)
@@ -53,12 +53,12 @@ class TimeTravelTests(unittest.TestCase):
 
 
 class ReplayTests(unittest.TestCase):
-    def test_replay_van_opname_slaagt(self):
+    def test_replay_of_recording_succeeds(self):
         sim = build(7)
         hit = sim.run(invariant, max_steps=500)
         self.assertEqual(replay(build(7), opname(sim), invariant), hit)
 
-    def test_andere_seed_geeft_divergentie(self):
+    def test_other_seed_diverges(self):
         rec = opname(run_full(7))
         with self.assertRaises(DivergenceError):
             replay(build(8), rec)

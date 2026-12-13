@@ -1,9 +1,9 @@
 #!/bin/sh
-# Start op deze host de recorder en één race-service. Gebruik (in /root/replay):
+# Start the recorder and one race service on this host. Usage (in /root/replay):
 #   sh xhost_race_start.sh a|b REDIS_HOST
-# SVC="commando" vervangt de service (bv. SVC="php racedemo/race_app.php 8002"; THREADED/PREFORK gaan mee).
-# KLOKOP=1: de service draait met de klokshim en bewaart haar kloklezingen in race_h<a|b>.bin.clock
-# a = Python-service op poort 8001 (met een tijdelijke Redis op poort 6390), b = Node-service op poort 8002.
+# SVC="command" replaces the service (e.g. SVC="php racedemo/race_app.php 8002"; THREADED/PREFORK are passed on).
+# KLOKOP=1: the service runs with the clock shim and stores its clock reads in race_h<a|b>.bin.clock
+# a = Python service on port 8001 (with a temporary Redis on port 6390), b = Node service on port 8002.
 cd /root/replay || exit 1
 if [ "$1" = a ]; then
   redis-server --port 6390 --bind 127.0.0.1 "$2" --protected-mode no --save '' --daemonize yes >/dev/null

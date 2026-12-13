@@ -1,6 +1,6 @@
 #!/bin/bash
-# REFERENTIE (met preload, dus buiten het onderzoek): pool-opnamen met node_tag.js, replay met de labels uit de service.
-# Doel: laten zien of een identiteit per verzoek uit de JS-context het pool-probleem oplost.
+# REFERENCE (with preload, so outside the study): pool recordings with node_tag.js, replay with the labels from the service.
+# Goal: show whether an identity per request from the JS context solves the pool problem.
 cd /root/uv_koppeling || exit 1
 OUT=tag_results.txt
 : > "$OUT"
@@ -32,8 +32,8 @@ for R in 1 2 3; do
     --check "redis-cli -p 6490 get stock" > "$NAME.replay.log" 2>&1
   RC=$?
   {
-    echo "-- $NAME opname: $(cat "$NAME.client.txt") rc=$RC"
-    grep -h -E "doorgelaten|CLUSTER-REPLAY|antwoorden aan clients|anders" "$NAME.replay.log" | sed 's/^/   /'
+    echo "-- $NAME recording: $(cat "$NAME.client.txt") rc=$RC"
+    grep -h -E "let through|CLUSTER-REPLAY|answers to clients|different" "$NAME.replay.log" | sed 's/^/   /'
   } >> "$OUT"
 done
 redis-cli -p 6490 shutdown nosave 2>/dev/null

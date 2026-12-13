@@ -1,6 +1,6 @@
-# Overhead van de nieuwe recorder: 20.000 berichten van test (client) naar test2 (server).
-# Varianten: baseline (geen recorder), recorder met inhoud, recorder zonder inhoud (-n).
-# Elke variant 5 keer. Tijd gemeten op de client.
+# Overhead of the new recorder: 20,000 messages from test (client) to test2 (server).
+# Variants: baseline (no recorder), recorder with content, recorder without content (-n).
+# Every variant 5 times. Time measured on the client.
 $ErrorActionPreference = "Continue"
 $k = "$env:USERPROFILE\.ssh\tracekey"
 $o = @("-o", "StrictHostKeyChecking=no", "-i", $k)
@@ -27,7 +27,7 @@ function Run-Once([string]$mode, [int]$port) {
 }
 
 $port = 40200
-# om en om: elke ronde draait alle varianten, zodat systeemdrift ze gelijk raakt
+# alternating: every round runs all variants, so that system drift hits them equally
 for ($i = 1; $i -le $runs; $i++) {
     foreach ($mode in "baseline", "recorder", "recorder-n") {
         $port++
@@ -46,5 +46,5 @@ foreach ($mode in "recorder", "recorder-n") {
     $avg = ($results | Where-Object mode -eq $mode | Measure-Object ms -Average).Average
     "overhead $mode : $([math]::Round(($avg / $base - 1) * 100, 1)) %"
 }
-$csv = "C:\Users\yorbe\Desktop\Deterministische Time-Travel Debugging voor Gedistribueerde Systemen\bench_recorder.csv"
+$csv = "$PSScriptRoot\bench_recorder.csv"
 $results | Export-Csv -Path $csv -NoTypeInformation

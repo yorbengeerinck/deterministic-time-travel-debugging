@@ -1935,7 +1935,7 @@ func isCommonNetReadError(err error) bool {
 
 // Serve a new connection.
 func (c *conn) serve(ctx context.Context) {
-	dtrBind(c.rwc) // klok-overlay: deze goroutine bedient deze verbinding
+	dtrBind(c.rwc) // clock overlay: this goroutine serves this connection
 	defer dtrUnbind()
 	if ra := c.rwc.RemoteAddr(); ra != nil {
 		c.remoteAddr = ra.String()

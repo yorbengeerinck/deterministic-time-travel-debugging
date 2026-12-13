@@ -1,8 +1,8 @@
-"""Testservice: één server en meerdere clients als aparte processen.
+"""Test service: one server and several clients as separate processes.
 
-Gebruik: python3 testservice.py [aantal_clients] [berichten_per_client]
-Elke client stuurt korte berichten plus een lang bericht (200 bytes), zodat de
-truncatie in de trace zichtbaar wordt. Schrijft 'PIDS server=<pid> clients=<p1,p2,..>'.
+Usage: python3 testservice.py [number_of_clients] [messages_per_client]
+Every client sends short messages plus one long message (200 bytes), so that truncation
+shows in the trace. Writes 'PIDS server=<pid> clients=<p1,p2,..>'.
 """
 import os
 import socket
@@ -15,8 +15,8 @@ LONG = b"x" * 200
 
 
 def nspid():
-    """Alle pid-nummers van dit proces, van buitenste tot binnenste namespace."""
-    os.getpid()  # libc getpid(): gespiegeld in de trace (@gp)
+    """All pid numbers of this process, from outermost to innermost namespace."""
+    os.getpid()  # libc getpid(): mirrored in the trace (@gp)
     with open("/proc/self/status") as f:
         line = next(line for line in f if line.startswith("NSpid:"))
     return line.split(":", 1)[1].split()
@@ -27,8 +27,8 @@ def server(listener):
     for _ in range(CLIENTS):
         conn, _ = listener.accept()
         with conn:
-            while conn.recv(1024):      # libc recv(), gespiegeld in de trace
-                time.monotonic()        # clock_gettime(), gespiegeld in de trace
+            while conn.recv(1024):      # libc recv(), mirrored in the trace
+                time.monotonic()        # clock_gettime(), mirrored in the trace
     os._exit(0)
 
 
@@ -37,7 +37,7 @@ def client(port, i):
     s = socket.create_connection(("127.0.0.1", port))
     for j in range(MSGS):
         time.monotonic()
-        s.send(f"c{i} bericht {j}".encode())  # libc send(), gespiegeld in de trace
+        s.send(f"c{i} bericht {j}".encode())  # libc send(), mirrored in the trace
     s.send(LONG)
     s.close()
     os._exit(0)

@@ -1,15 +1,15 @@
-"""Ontsleutelde inhoud van asyncio-TLS naar de recorder, net als node_tag.js en go/tag/tag.go.
+"""Decrypted content of asyncio TLS to the recorder, like node_tag.js and go/tag/tag.go.
 
-Asyncio praat TLS via ssl.SSLObject (memory-BIO), dus libssl-uprobes zien de fd niet. Deze module
-haakt zich in SSLProtocol (welke socket) en SSLObject.read/write (de klare tekst) en stuurt:
-  DTRTLS <fd>                              na de handshake (de handshake-bytes worden weggegooid)
-  DTRPLAIN R|S <fd> <lengte>\\n<bytes>      klare tekst, ontvangen (R) of verstuurd (S)
-  DTRTAG <uit fd> <uit poort> <in fd> <clientpoort>
-                                            uitgaande write hoort bij het inkomende verzoek van de huidige task
+Asyncio speaks TLS through ssl.SSLObject (memory BIO), so libssl uprobes do not see the fd. This module hooks into
+SSLProtocol (which socket) and SSLObject.read/write (the plaintext) and sends:
+  DTRTLS <fd>                              after the handshake (the handshake bytes are thrown away)
+  DTRPLAIN R|S <fd> <length>\\n<bytes>      plaintext, received (R) or sent (S)
+  DTRTAG <out fd> <out port> <in fd> <client port>
+                                           an outgoing write belongs to the incoming request of the current task
 
-Alleen actief met TAG=1 (de opname). Zonder TAG doet alles niets, dus de replay gebruikt dit niet.
-De service roept tag_request(writer) aan in de handler van elk inkomend verzoek; dat maakt de labels
-per task (asyncio-taken erven hun context), zodat gelijktijdige verzoeken niet door elkaar lopen.
+Only active with TAG=1 (recording). Without TAG it does nothing, so the replay does not use it.
+The service calls tag_request(writer) in the handler of every incoming request; that makes the labels per task
+(asyncio tasks inherit their context), so concurrent requests do not get mixed up.
 """
 import contextvars
 import os
@@ -19,15 +19,15 @@ import ssl
 import asyncio.sslproto as sp
 
 ON = os.environ.get("TAG") == "1"
-CLIENT = contextvars.ContextVar("dtr_client", default=None)  # (inkomend fd, clientpoort) van deze task
-CHUNK = 7000  # de recorder bewaart hoogstens 8 KB per gebeurtenis
+CLIENT = contextvars.ContextVar("dtr_client", default=None)  # (incoming fd, client port) of this task
+CHUNK = 7000  # the recorder keeps at most 8 KB per event
 
 _udp = None
 _dst = None
 if ON:
     _host, _port = (os.environ.get("DTR_TAG_ADDR") or "127.0.0.1:9").split(":")
     _dst = (_host, int(_port))
-    _udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)  # ongeconnecteerd: geen ECONNREFUSED na ICMP
+    _udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)  # unconnected: no ECONNREFUSED after ICMP
     _udp.sendto(b"DTRHELLO\n", _dst)
 
 
@@ -35,7 +35,7 @@ def _send(msg):
     try:
         _udp.sendto(msg, _dst)
     except OSError:
-        pass  # een verloren label mag de service nooit doen stoppen
+        pass  # a lost label must never stop the service
 
 
 def _plain(direction, fd, data):
@@ -45,7 +45,7 @@ def _plain(direction, fd, data):
 
 
 def tag_request(writer):
-    """Aanroepen in de handler van een inkomend verzoek, vóór het eerste Redis-commando."""
+    """Call in the handler of an incoming request, before the first Redis command."""
     if ON:
         sock = writer.get_extra_info("socket")
         CLIENT.set((sock.fileno(), writer.get_extra_info("peername")[1]))
@@ -55,11 +55,11 @@ if ON:
     _orig_handshake = sp.SSLProtocol._on_handshake_complete
 
     def _on_handshake_complete(self, exc):
-        # Vóór het origineel: die leest de eerste app-data al (de request kan met de Finished meekomen).
+        # Before the original: it already reads the first app data (the request can come with the Finished).
         if exc is None and self._transport is not None and self._sslobj is not None:
             sock = self._transport.get_extra_info("socket")
             fd = sock.fileno()
-            # (fd, lokale poort, is uitgaand): alleen uitgaande schrijfacties krijgen een DTRTAG
+            # (fd, local port, is outgoing): only outgoing writes get a DTRTAG
             self._sslobj._dtr = (fd, sock.getsockname()[1], not self._server_side)
             _send(b"DTRTLS %d\n" % fd)
         _orig_handshake(self, exc)
@@ -71,7 +71,7 @@ if ON:
     def _write(self, data, *args):
         d = getattr(self, "_dtr", None)
         if d:
-            _plain(b"S", d[0], bytes(data))  # eerst de klare tekst, dan het label (zoals node_tag.js)
+            _plain(b"S", d[0], bytes(data))  # first the plaintext, then the label (like node_tag.js)
             client = CLIENT.get()
             if d[2] and client is not None:
                 _send(b"DTRTAG %d %d %d %d\n" % (d[0], d[1], client[0], client[1]))

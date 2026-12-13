@@ -1,7 +1,7 @@
-// Package tag geeft de ontsleutelde TLS-inhoud van een Go-service aan de recorder, net als node_tag.js.
-// DTRTLS <fd> markeert een TLS-verbinding (de handshake die eraan voorafgaat wordt weggegooid);
-// DTRPLAIN R|S <fd> <lengte> gevolgd door de bytes geeft de klare tekst (R = ontvangen, S = verstuurd).
-// Alleen actief bij de opname (TAG=1). Zonder TAG is alles een doorgeefluik, dus de replay gebruikt dit niet.
+// Package tag gives the decrypted TLS content of a Go service to the recorder, just like node_tag.js.
+// DTRTLS <fd> marks a TLS connection (the handshake before it is thrown away);
+// DTRPLAIN R|S <fd> <length> followed by the bytes gives the plaintext (R = received, S = sent).
+// Only active while recording (TAG=1). Without TAG everything is a pass-through, so the replay does not use this.
 package tag
 
 import (
@@ -13,7 +13,7 @@ import (
 	"syscall"
 )
 
-const chunk = 7000 // de recorder bewaart hoogstens 8 KB per gebeurtenis
+const chunk = 7000 // the recorder keeps at most 8 KB per event
 
 var (
 	on   = os.Getenv("TAG") == "1"
@@ -21,15 +21,15 @@ var (
 	dest *net.UDPAddr
 )
 
-// Een ongeconnecteerde socket met WriteTo: bij een connected UDP-socket geeft een gesloten poort
-// (ICMP) bij elke tweede send ECONNREFUSED, en dan verdwijnen de labels stilzwijgend.
+// An unconnected socket with WriteTo: with a connected UDP socket a closed port
+// (ICMP) gives ECONNREFUSED on every second send, and then the labels silently disappear.
 func init() {
 	if !on {
 		return
 	}
 	addr := os.Getenv("DTR_TAG_ADDR")
 	if addr == "" {
-		addr = "127.0.0.1:9" // discard-poort: de recorder ziet het als gewoon verkeer
+		addr = "127.0.0.1:9" // discard port: the recorder sees it as ordinary traffic
 	}
 	d, err1 := net.ResolveUDPAddr("udp", addr)
 	c, err2 := net.ListenPacket("udp", "127.0.0.1:0")
@@ -41,7 +41,7 @@ func init() {
 
 func send(b []byte) {
 	if udp != nil {
-		udp.WriteTo(b, dest) // een verloren datagram mag de service nooit doen stoppen
+		udp.WriteTo(b, dest) // a lost datagram must never stop the service
 	}
 }
 
@@ -53,7 +53,7 @@ func plain(dir string, fd int, b []byte) {
 	}
 }
 
-// fdOf geeft het kernel-fd van de onderliggende TCP-socket.
+// fdOf returns the kernel fd of the underlying TCP socket.
 func fdOf(c net.Conn) int {
 	sc, ok := c.(syscall.Conn)
 	if !ok {
@@ -73,13 +73,13 @@ type conn struct {
 	fd int
 }
 
-// inbound onthoudt per clientadres (ip:poort) het fd van de inkomende TLS-verbinding, voor de labels.
+// inbound remembers per client address (ip:port) the fd of the incoming TLS connection, for the labels.
 var (
 	inMu    sync.Mutex
 	inbound = map[string]int{}
 )
 
-// Wrap markeert een na de handshake voltooide tls.Conn en geeft de verpakte verbinding terug.
+// Wrap marks a tls.Conn after the handshake and returns the wrapped connection.
 func wrap(tc *tls.Conn) net.Conn {
 	if !on {
 		return tc
@@ -92,9 +92,9 @@ func wrap(tc *tls.Conn) net.Conn {
 	return &conn{tc, fd}
 }
 
-// Label zegt de recorder welk inkomend verzoek (clientAddr = r.RemoteAddr) de volgende write op out doet,
-// zoals node_tag.js dat met AsyncLocalStorage doet: DTRTAG <uitgaand fd> <uitgaande lokale poort> <inkomend fd> <clientpoort>.
-// Aanroepen vóór de write, met het verzoek dat de write veroorzaakt.
+// Label tells the recorder which incoming request (clientAddr = r.RemoteAddr) the next write on out is for,
+// as node_tag.js does with AsyncLocalStorage: DTRTAG <outgoing fd> <outgoing local port> <incoming fd> <client port>.
+// Call it before the write, with the request that causes the write.
 func Label(out net.Conn, clientAddr string) {
 	c, ok := out.(*conn)
 	if !on || !ok {
@@ -120,11 +120,11 @@ func (c *conn) Read(b []byte) (int, error) {
 }
 
 func (c *conn) Write(b []byte) (int, error) {
-	plain("S", c.fd, b) // vóór de SSL-write, zodat het S-stuk de versleutelde bytes voorafgaat
+	plain("S", c.fd, b) // before the SSL write, so that the S chunk precedes the encrypted bytes
 	return c.Conn.Write(b)
 }
 
-// Client maakt een TLS-client-verbinding op raw en geeft die verpakt terug.
+// Client makes a TLS client connection on raw and returns it wrapped.
 func Client(raw net.Conn, cfg *tls.Config) (net.Conn, error) {
 	tc := tls.Client(raw, cfg)
 	if err := tc.Handshake(); err != nil {
@@ -134,13 +134,13 @@ func Client(raw net.Conn, cfg *tls.Config) (net.Conn, error) {
 	return wrap(tc), nil
 }
 
-// Listener is een net.Listener die elke verbinding met TLS afhandelt en verpakt.
+// Listener is a net.Listener that handles TLS for every connection and wraps it.
 type Listener struct {
 	net.Listener
 	Cfg *tls.Config
 }
 
-// Accept doet de handshake per verbinding; een mislukte handshake wordt overgeslagen.
+// Accept does the handshake per connection; a failed handshake is skipped.
 func (l Listener) Accept() (net.Conn, error) {
 	for {
 		raw, err := l.Listener.Accept()

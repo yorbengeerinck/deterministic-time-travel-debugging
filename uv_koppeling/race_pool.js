@@ -1,6 +1,6 @@
-// Variant van race_app.js met een verbindingspool en willekeurig voorwerk per verzoek (JITTER ms).
-// Hiermee lopen verzoeken door elkaar heen: de volgorde van aankomst is niet de volgorde van de Redis-aanroep.
-// Gebruik: POOL=4 JITTER=10 REDIS_PORT=6490 node race_pool.js PORT
+// Variant of race_app.js with a connection pool and random pre-work per request (JITTER ms).
+// This makes requests interleave: the order of arrival is not the order of the Redis call.
+// Usage: POOL=4 JITTER=10 REDIS_PORT=6490 node race_pool.js PORT
 const http = require("http");
 const net = require("net");
 

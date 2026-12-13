@@ -1,5 +1,5 @@
-// uprobes op libc voor alle testdiensten: Python (python3), C-server (tsrv), C-client (tcli).
-// Keys zijn (nsecs, tid); send/recv/getpid worden bij terugkeer gemeten (retval).
+// uprobes on libc for all test services: Python (python3), C server (tsrv), C client (tcli).
+// Keys are (nsecs, tid); send/recv/getpid are measured at return (retval).
 // Draai met: sudo bpftrace trace.bt   (zie run_uprobe_poc.sh)
 
 uprobe:/proc/1024/root/usr/lib/x86_64-linux-gnu/libc.so.6:send /comm == "python3" || comm == "tsrv" || comm == "tcli"/ {

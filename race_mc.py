@@ -1,6 +1,6 @@
-"""Zelfde race als race_app.py, maar met memcached als afhankelijkheid (rauw tekstprotocol).
+"""Same race as race_app.py, but with memcached as dependency (raw text protocol).
 
-Gebruik: DEP_PORT=11211 python3 race_mc.py PORT   (THREADED=1: threads, een verbinding per verzoek)
+Usage: DEP_PORT=11211 python3 race_mc.py PORT   (THREADED=1: threads, one connection per request)
 """
 import os
 import socket
@@ -40,7 +40,7 @@ class Handler(BaseHTTPRequestHandler):
         stock = get(f)
         body = b"sold-out"
         if stock > 0:
-            time.sleep(0.005)  # bewust venster: de andere service leest nu dezelfde waarde
+            time.sleep(0.005)  # deliberate window: the other service now reads the same value
             put(f, stock - 1)
             body = b"ok"
         if THREADED:

@@ -1,6 +1,6 @@
 #!/bin/bash
-# Meerdere services (app5, bgmulti) met gedeelde Redis-teller en gedeelde volgorde.
-# Gebruik: SVCS=3 N=60 TICKS=100 CONC=0 ./run_multi_n.sh   (CONC=1: verzoeken gelijktijdig, replay met --concurrent)
+# Several services (app5, bgmulti) with a shared Redis counter and shared order.
+# Usage: SVCS=3 N=60 TICKS=100 CONC=0 ./run_multi_n.sh   (CONC=1: concurrent requests, replay with --concurrent)
 cd /root/bgclock/app5 || exit 1
 RP=6393
 SVCS=${SVCS:-3}
@@ -33,12 +33,12 @@ def go(i):
     urllib.request.urlopen(f"http://127.0.0.1:{ports[i % len(ports)]}/", timeout=120).read()
 ts = [threading.Thread(target=go, args=(i,)) for i in range(n)]
 [t.start() for t in ts]; [t.join() for t in ts]
-print(f"{n} verzoeken gelijktijdig over {len(ports)} services")
+print(f"{n} concurrent requests over {len(ports)} services")
 PY
 else
   python3 ../client_n.py "$N" recn.txt "${PORTS[@]}"
 fi
-echo "teller na opname: $(redis-cli -p $RP get counter)"
+echo "counter after recording: $(redis-cli -p $RP get counter)"
 sleep 1
 for p in "${PIDS[@]}"; do kill $p 2>/dev/null; done; sleep 1
 kill -INT $REC; wait $REC
@@ -47,9 +47,9 @@ SVC_ARGS=()
 for i in $(seq 1 $SVCS); do
   SVC_ARGS+=(--service "${PIDS[$((i-1))]}=./bgmulti {port}")
 done
-echo "opname: $SVCS services, pid redis=$RPID, services ${SVC_ARGS[*]}"
+echo "recording: $SVCS services, pid redis=$RPID, services ${SVC_ARGS[*]}"
 EXTRA=""; [ "${CONC:-0}" = 1 ] && EXTRA="--concurrent"
 timeout 400 python3 ../replay_cluster.py "$OUT" $EXTRA --dep-pid "$RPID" "${SVC_ARGS[@]}" \
   --dep 127.0.0.1:$RP --dep-env REDIS_PORT --init "redis-cli -p $RP set counter 0" --check "redis-cli -p $RP get counter" 2>&1 \
-  | grep -v "antwoorden aan clients (body) gelijk" | tail -12
+  | grep -v "answers to clients (body) equal" | tail -12
 redis-cli -p $RP shutdown nosave >/dev/null 2>&1

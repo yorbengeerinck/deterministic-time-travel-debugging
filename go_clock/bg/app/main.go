@@ -1,11 +1,11 @@
-// Proof of concept: achtergrond-goroutine met time.Now(), de waarden komen in de body van het HTTP-antwoord.
+// Proof of concept: a background goroutine with time.Now(), the values end up in the body of the HTTP response.
 //
-// Opname:  BG_MODE=rec BG_SCHED_FILE=rec/sched.txt DTR_BG_DIR=rec DTR_BG_MODE=rec ./app PORT
+// Recording:  BG_MODE=rec BG_SCHED_FILE=rec/sched.txt DTR_BG_DIR=rec DTR_BG_MODE=rec ./app PORT
 // Replay:  BG_MODE=replay BG_SCHED_FILE=rec/sched.txt DTR_BG_DIR=rec ./app PORT
 //
-// Koppeling met de scheduler: de handler legt vast hoeveel tikken de achtergrond-goroutine op het moment van lezen
-// had gedaan (s). Bij replay wacht de handler tot die s tikken er zijn en leest precies tik s-1. De tikwaarden
-// zelf komen uit de bg-klokstroom (dtr_bg.go). Zo hangt het antwoord niet af van hoe de goroutines bij replay lopen.
+// Coupling with the scheduler: the handler records how many ticks the background goroutine had done (s) at the
+// moment of reading. During replay the handler waits until those s ticks exist and reads exactly tick s-1. The tick
+// values come from the bg clock stream (dtr_bg.go). That way the answer does not depend on how goroutines run.
 package main
 
 import (
@@ -19,10 +19,10 @@ import (
 
 var (
 	mu       sync.Mutex
-	ticks    []time.Time // tik k = k-de time.Now() van de achtergrond-goroutine
+	ticks    []time.Time // tick k = k-th time.Now() of the background goroutine
 	replay   bool
 	schedF   string
-	schedLog []int // replay: s per verzoek, in volgorde
+	schedLog []int // replay: s per request, in order
 	reqN     int
 )
 
@@ -52,15 +52,15 @@ func handle(w http.ResponseWriter, r *http.Request) {
 	if replay {
 		if k >= len(schedLog) {
 			mu.Unlock()
-			http.Error(w, "geen schedulerlog voor dit verzoek", 500)
+			http.Error(w, "no scheduler log for this request", 500)
 			return
 		}
 		s = schedLog[k]
-		if os.Getenv("BG_NOSCHED") == "1" { // negatieve controle: lees de tik van dít moment, negeer de opname
+		if os.Getenv("BG_NOSCHED") == "1" { // negative control: read the tick of this moment, ignore the recording
 			s = len(ticks)
 		}
 		mu.Unlock()
-		for { // wacht tot de achtergrond de opgenomen tik heeft bereikt
+		for { // wait until the background has reached the recorded tick
 			mu.Lock()
 			n := len(ticks)
 			mu.Unlock()

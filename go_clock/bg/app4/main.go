@@ -1,14 +1,14 @@
-// Zelfde race als goracedemo/main.go, met een Date-header die bij de replay de opgenomen waarde krijgt.
-// Gebruik: go_tsrv PORT
+// Same race as goracedemo/main.go, with a Date header that gets the recorded value during replay.
+// Usage: go_tsrv PORT
 //
-// Waarom: Go leest de klok via de vDSO en omzeilt libc, dus replay_clock.so werkt hier niet. net/http zet de
-// Date-header uit time.Now(). Hier zetten we hem zelf, net als node_tag.js dat voor Node doet. Bij de replay
-// wijst DTR_DATE_FILE naar het bestand dat replay.py bijhoudt: per clientpoort een int64 (little endian, offset
-// 8*poort) met de opgenomen Date-seconde. Bij de opname (of zonder die variabele) is het de echte tijd.
+// Why: Go reads the clock through the vDSO and bypasses libc, so replay_clock.so does not work here. net/http sets the
+// Date header from time.Now(). Here we set it ourselves, just like node_tag.js does for Node. During replay
+// DTR_DATE_FILE points to the file that replay.py maintains: per client port an int64 (little endian, offset
+// 8*port) with the recorded Date second. During recording (or without that variable) it is the real time.
 //
-// Labels: voor elke Redis-write stuurt de service via UDP "DTRTAG <uitgaand fd> <uitgaande poort> <inkomend fd>
-// <clientpoort>", net als node_tag.js. Bij de opname gaat dat naar het discard-adres (de recorder ziet het), bij de
-// replay naar DTR_TAG_ADDR. Zo weet de replay bij gelijke verzoeken welk antwoord bij welke client hoort.
+// Labels: before every Redis write the service sends the UDP message "DTRTAG <outgoing fd> <outgoing port> <incoming fd>
+// <client port>", just like node_tag.js. During recording it goes to the discard address (the recorder sees it), during
+// replay to DTR_TAG_ADDR. That way the replay knows which answer belongs to which client when requests are identical.
 package main
 
 import (
@@ -27,7 +27,7 @@ import (
 	"time"
 )
 
-var dateFile *os.File // nil bij de opname
+var dateFile *os.File // nil while recording
 
 var (
 	tagSock net.PacketConn
@@ -36,7 +36,7 @@ var (
 
 type connKey struct{}
 
-// fdOf geeft het kernel-fd van een TCP-verbinding, of -1.
+// fdOf returns the kernel fd of a TCP connection, or -1.
 func fdOf(c net.Conn) int {
 	sc, ok := c.(syscall.Conn)
 	if !ok {
@@ -51,7 +51,7 @@ func fdOf(c net.Conn) int {
 	return fd
 }
 
-// label zegt welk inkomend verzoek (in, client) de volgende write op out doet. Een verloren label stopt niets.
+// label says which incoming request (in, client) the next write on out is for. A lost label stops nothing.
 func label(out, in net.Conn, client string) {
 	_, cp, err := net.SplitHostPort(client)
 	if tagSock == nil || in == nil || err != nil {
@@ -68,7 +68,7 @@ func env(k, d string) string {
 	return d
 }
 
-// dial opent een Redis-verbinding en geeft de verbinding plus een commandofunctie terug.
+// dial opens a Redis connection and returns the connection and a command function.
 func dial() (net.Conn, func(...string) string) {
 	c, err := net.Dial("tcp", env("REDIS_HOST", "127.0.0.1")+":"+env("REDIS_PORT", "6379"))
 	if err != nil {
@@ -93,7 +93,7 @@ func dial() (net.Conn, func(...string) string) {
 	}
 }
 
-// dateFor geeft de waarde van de Date-header voor een verzoek van remote (host:poort).
+// dateFor returns the value of the Date header for a request from remote (host:port).
 func dateFor(remote string) string {
 	now := time.Now()
 	if dateFile != nil {
@@ -116,7 +116,7 @@ var (
 	bgTicks []string
 )
 
-// Achtergrond-goroutine: klok en gedeelde lijst, elke stap als beurt (DtrSyncAuto).
+// Background goroutine: clock and shared list, every step as a turn (DtrSyncAuto).
 func bgRun(id, n int) {
 	time.DtrBindBg(id)
 	for i := 0; i < n; i++ {
@@ -146,14 +146,14 @@ func main() {
 			tagSock.WriteTo([]byte("DTRHELLO\n"), tagDest) // warm-up, zoals node_tag.js
 		}
 	}
-	// THREADED=1: verzoeken overlappen en elk verzoek krijgt zijn eigen Redis-verbinding
+	// THREADED=1: requests overlap and every request gets its own Redis connection
 	threaded := os.Getenv("THREADED") == "1"
 	var shared func(...string) string
 	var sharedConn net.Conn
 	if !threaded {
 		sharedConn, shared = dial()
 	}
-	var mu sync.Mutex // zonder THREADED: één verzoek tegelijk per service, de race zit tussen A en B
+	var mu sync.Mutex // without THREADED: one request at a time per service, the race is between A and B
 	fmt.Printf("PIDS service=%d\n", os.Getpid())
 	srv := &http.Server{Addr: "0.0.0.0:" + os.Args[1],
 		ConnContext: func(ctx context.Context, c net.Conn) context.Context { return context.WithValue(ctx, connKey{}, c) }}
@@ -175,7 +175,7 @@ func main() {
 			cmd("SET", "stock", strconv.Itoa(stock-1))
 			body = "ok"
 		}
-		body += " " + strconv.FormatInt(time.Now().UnixNano(), 10) // app-klok: via de klok-overlay
+		body += " " + strconv.FormatInt(time.Now().UnixNano(), 10) // app clock: through the clock overlay
 		var bg string
 		time.DtrSyncAuto(func() {
 			bgMu.Lock()

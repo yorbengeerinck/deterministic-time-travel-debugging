@@ -1,5 +1,5 @@
 #!/bin/bash
-# Lokale controle van Ruby en PHP: server + client in twee containers, geen root nodig.
+# Local check of Ruby and PHP: server and client in two containers, no root needed.
 set -u
 cd "$(dirname "$0")"
 IMG=ubuntu-multi2:24.04

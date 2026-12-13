@@ -1,6 +1,6 @@
 #!/bin/bash
-# Architectuur-onderzoek pool, stap 2: opname en replay met vaste seed (node --random-seed=42) en met de klok-shim
-# (replay_clock.so, zoals rec_race.sh met KLOKOP=1). Doel: zijn de timers (echte klok) de resterende oorzaak?
+# Pool architecture study, step 2: recording and replay with a fixed seed (node --random-seed=42) and with the clock shim
+# (replay_clock.so, like rec_race.sh with KLOKOP=1). Goal: are the timers (real clock) the remaining cause?
 cd /root/uv_koppeling || exit 1
 OUT=clock_results.txt
 : > "$OUT"
@@ -34,8 +34,8 @@ for R in 1 2 3; do
     --check "redis-cli -p 6490 get stock" --shim "$SHIM" > "$NAME.replay.log" 2>&1
   RC=$?
   {
-    echo "-- $NAME opname: $(cat "$NAME.client.txt") rc=$RC"
-    grep -h -E "doorgelaten|CLUSTER-REPLAY|antwoorden aan clients|anders|overgeslagen|vastgelopen|klok" "$NAME.replay.log" | sed 's/^/   /'
+    echo "-- $NAME recording: $(cat "$NAME.client.txt") rc=$RC"
+    grep -h -E "let through|CLUSTER-REPLAY|answers to clients|different|skipped|stuck|clock" "$NAME.replay.log" | sed 's/^/   /'
   } >> "$OUT"
 done
 redis-cli -p 6490 shutdown nosave 2>/dev/null

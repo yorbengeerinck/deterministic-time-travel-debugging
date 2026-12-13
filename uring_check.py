@@ -1,6 +1,6 @@
 """Controle: legt de recorder io_uring-verzoeken vast (RECV en SEND), met de juiste bytes en de juiste socket?
 
-Op een Linux-VM in /root/replay, als root: python3 uring_check.py
+On a Linux VM in /root/replay, as root: python3 uring_check.py
 """
 import os
 import signal

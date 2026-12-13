@@ -1,6 +1,6 @@
-// Test-service met io_uring: ontvangt een verzoek (RECV), leest en verlaagt een voorraad in Redis (SEND/RECV),
-// en antwoordt aan de client (SEND). Zonder REDIS_PORT antwoordt hij alleen "ok:<verzoek>".
-// Gebruik: ./uring_echo PORT   (bouwen: gcc -O2 -Wall -o uring_echo uring_echo.c -luring)
+// Test service with io_uring: receives a request (RECV), reads and decreases a stock in Redis (SEND/RECV),
+// and answers the client (SEND). Without REDIS_PORT it only answers "ok:<request>".
+// Usage: ./uring_echo PORT   (build: gcc -O2 -Wall -o uring_echo uring_echo.c -luring)
 #include <arpa/inet.h>
 #include <liburing.h>
 #include <netinet/in.h>
@@ -12,7 +12,7 @@
 
 static struct io_uring ring;
 
-// Eén io_uring-operatie uitvoeren en wachten op het resultaat.
+// Run one io_uring operation and wait for the result.
 static int run(struct io_uring_sqe *sqe)
 {
 	struct io_uring_cqe *cqe;
@@ -36,7 +36,7 @@ static int recv_some(int fd, char *buf, int len)
 	return run(NULL);
 }
 
-// Voorraad: GET stock, dan SET stock (n-1). Geeft het antwoord voor de client.
+// Stock: GET stock, then SET stock (n-1). Returns the answer for the client.
 static int redis_fd = -1;
 
 static const char *sell(char *out, size_t outlen)

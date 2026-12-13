@@ -1,5 +1,5 @@
 #!/bin/bash
-# gt.sh: opname van gotime met 20 verzoeken via de kernel-recorder, dan replay.py met de klokopname
+# gt.sh: record gotime with 20 requests through the kernel recorder, then replay.py with the clock recording
 cd /root/goclock; rm -f gt.bin gt.clock app_gt.clock
 /root/replay/recorder -p gotime gt.bin > gt.err 2>&1 & RC=$!
 sleep 2

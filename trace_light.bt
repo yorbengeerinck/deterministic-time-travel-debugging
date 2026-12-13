@@ -1,5 +1,5 @@
-// Lichte tracer: alleen getallen per event (soort, pid, fd, lengte, TAI-tijd). Geen byte-inhoud.
-// Bedoeld voor de overhead-meting; de volledige tracer (trace_sys.bt) logt ook de inhoud.
+// Light tracer: only numbers per event (kind, pid, fd, length, TAI time). No byte content.
+// Meant for the overhead measurement; the full tracer (trace_sys.bt) also logs content.
 // Soort: 1 = send, 2 = recv.
 
 tracepoint:syscalls:sys_exit_socket /comm == "tgo" || comm == "tgoc" || comm == "tsrv" || comm == "tcli" || comm == "python3" || comm == "node" || comm == "java" || comm == "ruby" || comm == "php" || comm == "perl"/ {

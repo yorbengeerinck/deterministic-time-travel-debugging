@@ -1,6 +1,6 @@
 """Testdienst in Python, server en client als aparte processen (in eigen containers).
 
-Gebruik:
+Usage:
   python3 pydemo.py server PORT CONNS
   python3 pydemo.py client PORT MSGS HOST
 """
@@ -33,4 +33,4 @@ else:
         s.send(f"y bericht {j}".encode())
     s.send(b"x" * 200)
     s.close()
-    print(f"klaar: 1 client, {msgs} berichten", flush=True)
+    print(f"done: 1 client, {msgs} messages", flush=True)

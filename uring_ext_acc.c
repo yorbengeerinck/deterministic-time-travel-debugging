@@ -1,5 +1,5 @@
 // Stap 1 accept: de server accepteert via io_uring (IORING_OP_ACCEPT), leest en antwoordt via io_uring.
-// Gebruik: ./uring_ext_acc PORT   (bouwen: gcc -O2 -Wall -o uring_ext_acc uring_ext_acc.c -luring)
+// Usage: ./uring_ext_acc PORT   (build: gcc -O2 -Wall -o uring_ext_acc uring_ext_acc.c -luring)
 #include <arpa/inet.h>
 #include <liburing.h>
 #include <netinet/in.h>
@@ -11,7 +11,7 @@
 
 static struct io_uring ring;
 
-// Eén operatie indienen en op het resultaat wachten.
+// Submit one operation and wait for the result.
 static int wait_res(void)
 {
 	struct io_uring_cqe *cqe;

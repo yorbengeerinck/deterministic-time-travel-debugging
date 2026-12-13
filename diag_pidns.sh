@@ -1,7 +1,7 @@
 #!/bin/bash
-# Diagnose pid-offset: draai als root (sudo). Controleert of sudo-processen in een eigen pid-namespace draaien.
-# Verwacht bij de oorzaak: de namespace van het python-proces verschilt van die van init, en bpftrace's
-# pid (init-namespace) is dan groter dan het getpid() dat het proces zelf ziet.
+# Diagnose pid offset: run as root (sudo). Checks whether sudo processes run in their own pid namespace.
+# Expected for the cause: the namespace of the python process differs from that of init, and bpftrace's
+# pid (init namespace) is then larger than the getpid() the process sees itself.
 set -u
 KSRC=$(ls -d /usr/src/linux-headers-*-generic 2>/dev/null | head -1)
 export BPFTRACE_KERNEL_SOURCE="$KSRC" BPFTRACE_KERNEL_BUILD="$KSRC"

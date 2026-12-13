@@ -8,8 +8,8 @@ import (
 	"time"
 )
 
-// Overlay (go_overlay): de Date-header van net/http. Zonder DTR_DATE_FILE de echte tijd; bij de replay de opgenomen
-// seconde voor de clientpoort (int64 little endian op offset 8*poort), zoals node_tag.js voor Node doet.
+// Overlay (go_overlay): the Date header of net/http. Without DTR_DATE_FILE the real time; during replay the recorded
+// second for the client port (int64 little endian at offset 8*port), like node_tag.js does for Node.
 var goReplayFile = openGoReplayFile()
 
 func openGoReplayFile() *os.File {

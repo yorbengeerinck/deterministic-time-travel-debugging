@@ -1,4 +1,4 @@
-// Zelfde race als race_app.py, in Java en zonder libraries (rauwe RESP). Gebruik: java -cp . RaceApp PORT
+// Same race as race_app.py, in Java without libraries (raw RESP). Usage: java -cp . RaceApp PORT
 import com.sun.net.httpserver.HttpServer;
 import java.io.*;
 import java.net.*;
@@ -42,17 +42,17 @@ public class RaceApp {
         String v = redis.cmd("GET", "stock");
         int stock = v.isEmpty() ? 0 : Integer.parseInt(v);
         if (stock <= 0) return "sold-out";
-        Thread.sleep(5); // bewust venster: de andere service leest nu dezelfde waarde
+        Thread.sleep(5); // deliberate window: the other service now reads the same value
         redis.cmd("SET", "stock", String.valueOf(stock - 1));
         return "ok";
     }
 
     public static void main(String[] args) throws Exception {
-        // THREADED=1: verzoeken overlappen en elk verzoek krijgt zijn eigen Redis-verbinding
+        // THREADED=1: requests overlap and every request gets its own Redis connection
         boolean threaded = "1".equals(System.getenv("THREADED"));
         Redis shared = threaded ? null : new Redis();
         HttpServer http = HttpServer.create(new InetSocketAddress("0.0.0.0", Integer.parseInt(args[0])), 64);
-        // zonder executor: één verzoek tegelijk, de race zit tussen A en B
+        // without executor: one request at a time, the race is between A and B
         if (threaded) http.setExecutor(java.util.concurrent.Executors.newCachedThreadPool());
         http.createContext("/", x -> {
             try {

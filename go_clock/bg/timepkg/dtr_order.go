@@ -6,15 +6,15 @@ import (
 	"syscall"
 )
 
-// Gedeelde volgorde van achtergrond-goroutines en verbindingen (scheduler-volgorde). Elke gedeelde stap is een beurt:
-//   - DtrSyncAuto(fn): de beurt-id is afgeleid van de goroutine. Achtergrond-goroutine: haar bg-id. Verbinding (net/http
-//     overlay): 1000 + volgnummer van de verbinding (<slot>/<port>.idx bij replay).
-//   - DtrSync(id, fn): vaste id (PoC 2).
-// Opname via de recorder: de beurt wordt als UDP-bericht "DTRSYNC b<id>" of "DTRSYNC c<fd>" verstuurd, binnen de beurt,
-// zodat de recorder de volgorde vastlegt. replay.py zet die om in DTR_ORDER_FILE (beurt-id's, 8 bytes per stuk).
-// Replay (DTR_ORDER_FILE): een beurt mag pas als het id het volgende in het bestand is.
-// Zonder recorder en zonder DTR_ORDER_FILE voert DtrSync fn gewoon uit (PoC: DTR_BG_MODE=rec schrijft het bestand zelf).
-// Uitputting van de volgorde (replay doet meer beurten dan de opname) geeft een panic, geen stille terugval.
+// Shared order of background goroutines and connections (scheduler order). Every shared step is a turn:
+//   - DtrSyncAuto(fn): the turn id follows from the goroutine. Background goroutine: its bg id. Connection (net/http
+//     overlay): 1000 + number of the connection (<slot>/<port>.idx during replay).
+//   - DtrSync(id, fn): fixed id (PoC 2).
+// Recording through the recorder: the turn is sent as the UDP message "DTRSYNC b<id>" or "DTRSYNC c<fd>" inside the
+// turn, so that the recorder records the order. replay.py turns it into DTR_ORDER_FILE (turn ids, 8 bytes each).
+// Replay (DTR_ORDER_FILE): a turn may only run when its id is the next one in the file.
+// Without recorder and without DTR_ORDER_FILE, DtrSync just runs fn (PoC: DTR_BG_MODE=rec writes the file itself).
+// Running out of the order (replay does more turns than the recording) panics, no silent fallback.
 
 var (
 	dtrTurn    uint32
@@ -36,12 +36,12 @@ func dtrTurnUnlock() {
 	atomic.StoreUint32(&dtrTurn, 0)
 }
 
-// dtrOrdLoad: eenmaal, binnen het beurt-slot.
+// dtrOrdLoad: once, inside the turn lock.
 func dtrOrdLoad() {
 	dtrOrdInit = true
 	dtrBgEnv()
 	if dtrRec {
-		return // opname via de recorder
+		return // recording through the recorder
 	}
 	p, ok := syscall.Getenv("DTR_ORDER_FILE")
 	if !ok || p == "" {
@@ -62,7 +62,7 @@ func dtrOrdLoad() {
 	dtrOrdOn = true
 }
 
-// dtrSyncWith voert fn uit op het moment dat id aan de beurt is; rec is de tekst voor de recorder.
+// dtrSyncWith runs fn at the moment id has its turn; rec is the text for the recorder.
 func dtrSyncWith(id int64, rec string, fn func()) {
 	if dtrCoordActive() {
 		dtrSyncCoord(id, fn)
@@ -74,7 +74,7 @@ func dtrSyncWith(id int64, rec string, fn func()) {
 			dtrOrdLoad()
 		}
 		if dtrRec {
-			dtrSendMsg("DTRSYNCB " + rec + "\n") // begin van de beurt: de recorder ziet het I/O binnen de beurt
+			dtrSendMsg("DTRSYNCB " + rec + "\n") // start of the turn: the recorder sees the I/O inside the turn
 			fn()
 			dtrSendMsg("DTRSYNC " + rec + "\n")
 			dtrTurnUnlock()
@@ -95,7 +95,7 @@ func dtrSyncWith(id int64, rec string, fn func()) {
 		}
 		if dtrOrdPos >= len(dtrOrd) {
 			dtrTurnUnlock()
-			panic("dtr_order: volgorde uitgeput bij beurt van id " + dtrItoa(id) + " (replay divergeert van opname)")
+			panic("dtr_order: order exhausted at turn of id " + dtrItoa(id) + " (replay diverges from recording)")
 		}
 		if dtrOrd[dtrOrdPos] == id {
 			fn()
@@ -108,14 +108,14 @@ func dtrSyncWith(id int64, rec string, fn func()) {
 	}
 }
 
-// DtrSync voert fn uit op het moment dat id aan de beurt is (vaste id, PoC 2).
+// DtrSync runs fn at the moment id has its turn (fixed id, PoC 2).
 func DtrSync(id int, fn func()) {
 	dtrInitOnce()
 	dtrSyncWith(int64(id), "b"+dtrItoa(int64(id)), fn)
 }
 
-// DtrSyncAuto voert fn uit op het moment dat de goroutine aan de beurt is; de id volgt uit de goroutine (zie boven).
-// Een goroutine zonder binding (geen bg, geen verbinding) voert fn gewoon uit: geen volgorde voor die stap.
+// DtrSyncAuto runs fn when the goroutine has its turn; the id follows from the goroutine (see above).
+// A goroutine without a binding (no bg, no connection) just runs fn: no order for that step.
 func DtrSyncAuto(fn func()) {
 	dtrInitOnce()
 	dtrAcquire()
@@ -132,7 +132,7 @@ func DtrSyncAuto(fn func()) {
 		rec = "b" + dtrItoa(int64(c.port))
 	} else {
 		rec = "c" + dtrItoa(int64(c.fd))
-		if !c.idxOK { // alleen replay: bij opname is er geen idx-bestand en is de waarde niet nodig
+		if !c.idxOK { // replay only: during recording there is no idx file and the value is not needed
 			c.idx = dtrReadIdx(c.port)
 			c.idxOK = true
 		}
@@ -142,19 +142,19 @@ func DtrSyncAuto(fn func()) {
 	dtrSyncWith(id, rec, fn)
 }
 
-// Coördinator (replay over services heen, DTR_SYNC_ADDR gezet): de beurt wordt bij de coördinator aangevraagd
-// (WANT svc id), pas uitgevoerd als die GO stuurt, en daarna met DONE vrijgegeven. Zie replay_cluster.py (SyncCoord).
-// Alleen replay: bij opname en zonder coördinator blijft het hierboven.
+// Coordinator (replay across services, DTR_SYNC_ADDR set): the turn is requested from the coordinator
+// (WANT svc id), only run when it sends GO, and then released with DONE. See replay_cluster.py (SyncCoord).
+// Replay only: during recording and without coordinator the code above applies.
 var (
 	dtrCoordInit bool
 	dtrCoordOn   bool
 	dtrCoordSock = -1
 	dtrCoordAddr syscall.SockaddrInet4
 	dtrCoordSvc  int64
-	dtrCoordGo   = map[int64]int{} // ontvangen GO's per beurt-id, nog niet door een beurt opgehaald (onder dtrAcquire)
+	dtrCoordGo   = map[int64]int{} // GOs received per turn id, not yet picked up by a turn (under dtrAcquire)
 )
 
-// dtrParseAddr leest "a.b.c.d:poort".
+// dtrParseAddr reads "a.b.c.d:port".
 func dtrParseAddr(addr string) (ip [4]byte, port int) {
 	idx, val := 0, 0
 	i := 0
@@ -177,9 +177,9 @@ func dtrParseAddr(addr string) (ip [4]byte, port int) {
 	return
 }
 
-// dtrCoordActive: laadt de coördinator-omgeving eenmaal en zegt of die aan staat.
+// dtrCoordActive: loads the coordinator environment once and says whether it is on.
 func dtrCoordActive() bool {
-	dtrInitOnce() // neemt zelf het slot: vóór dtrAcquire, het slot is niet herintrant
+	dtrInitOnce() // takes the lock itself: before dtrAcquire, the lock is not reentrant
 	dtrAcquire()
 	defer dtrRelease()
 	if !dtrCoordInit {
@@ -209,7 +209,7 @@ func dtrCoordActive() bool {
 	return dtrCoordOn
 }
 
-// dtrSyncCoord: WANT, wachten op GO, de beurt uitvoeren, DONE.
+// dtrSyncCoord: WANT, wait for GO, run the turn, DONE.
 func dtrSyncCoord(id int64, fn func()) {
 	msg := []byte("WANT " + dtrItoa(dtrCoordSvc) + " " + dtrItoa(id))
 	syscall.Sendto(dtrCoordSock, msg, 0, &dtrCoordAddr)
@@ -224,7 +224,7 @@ func dtrSyncCoord(id int64, fn func()) {
 		dtrRelease()
 		n, _, err := syscall.Recvfrom(dtrCoordSock, buf, 0)
 		if err == nil && n > 0 {
-			// "GO <svc> <id>": de laatste getallen zijn het id
+			// "GO <svc> <id>": the last numbers are the id
 			var got int64
 			for i := 0; i < n; i++ {
 				if buf[i] == ' ' {

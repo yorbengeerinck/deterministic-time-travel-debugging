@@ -1,5 +1,5 @@
 <?php
-// Testdienst in PHP. Gebruik:
+// Test service in PHP. Usage:
 //   php phpdemo.php server PORT CONNS
 //   php phpdemo.php client PORT MSGS HOST
 $mode = $argv[1] ?? '';
@@ -28,8 +28,8 @@ if ($mode === 'server') {
     for ($j = 0; $j < $msgs; $j++) { fwrite($s, "p bericht $j"); }
     fwrite($s, str_repeat('x', 200));
     fclose($s);
-    echo "klaar: 1 client, $msgs berichten\n";
+    echo "done: 1 client, $msgs messages\n";
 } else {
-    fwrite(STDERR, "gebruik: php phpdemo.php server PORT CONNS | client PORT MSGS HOST\n");
+    fwrite(STDERR, "usage: php phpdemo.php server PORT CONNS | client PORT MSGS HOST\n");
     exit(2);
 }

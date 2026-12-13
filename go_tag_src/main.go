@@ -1,9 +1,9 @@
-// Zelfde race als goracedemo/main.go, met DTRTAG-labels (zoals node_tag.js) vóór elke uitgaande Redis-write.
-// Gebruik: go_tsrv_tag PORT
+// Same race as goracedemo/main.go, with DTRTAG labels (like node_tag.js) before every outgoing Redis write.
+// Usage: go_tsrv_tag PORT
 //
-// Reden: bij threads kan de replay zonder label niet zien voor welk clientverzoek een Redis-write gebeurt. Dit label
-// vertelt dat: DTRTAG <uitgaande fd> <uitgaande lokale poort> 0 <clientpoort>. Bij de opname gaat het naar het
-// discard-adres (poort 9), bij de replay naar DTR_TAG_ADDR. Date loopt via de overlay (go_overlay).
+// Reason: with threads the replay cannot see without a label for which client request a Redis write happens. This label
+// says that: DTRTAG <outgoing fd> <outgoing local port> 0 <client port>. During recording it goes to the
+// discard address (port 9), during replay to DTR_TAG_ADDR. Date goes through the overlay (go_overlay).
 package main
 
 import (
@@ -19,7 +19,7 @@ import (
 	"time"
 )
 
-var tagConn net.Conn // nil als het niet lukt; een verloren label mag de service nooit stoppen
+var tagConn net.Conn // nil if it fails; a lost label must never stop the service
 
 func env(k, d string) string {
 	if v := os.Getenv(k); v != "" {
@@ -28,8 +28,8 @@ func env(k, d string) string {
 	return d
 }
 
-// dial opent een Redis-verbinding en geeft een commandofunctie plus een sluitfunctie terug. clientPort is de poort
-// van het verzoek waarvoor deze verbinding is ("" bij de gedeelde verbinding zonder threads).
+// dial opens a Redis connection and returns a command function and a close function. clientPort is the port
+// of the request this connection is for ("" for the shared connection without threads).
 func dial(clientPort string) (func(...string) string, func() error) {
 	c, err := net.Dial("tcp", env("REDIS_HOST", "127.0.0.1")+":"+env("REDIS_PORT", "6379"))
 	if err != nil {
@@ -66,13 +66,13 @@ func main() {
 		tagConn = tc
 		tc.Write([]byte("DTRHELLO\n")) // eerste datagram alvast, zoals node_tag.js
 	}
-	// THREADED=1: verzoeken overlappen en elk verzoek krijgt zijn eigen Redis-verbinding
+	// THREADED=1: requests overlap and every request gets its own Redis connection
 	threaded := os.Getenv("THREADED") == "1"
 	var shared func(...string) string
 	if !threaded {
 		shared, _ = dial("")
 	}
-	var mu sync.Mutex // zonder THREADED: één verzoek tegelijk per service, de race zit tussen A en B
+	var mu sync.Mutex // without THREADED: one request at a time per service, the race is between A and B
 	fmt.Printf("PIDS service=%d\n", os.Getpid())
 	err := http.ListenAndServe("0.0.0.0:"+os.Args[1], http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		cmd := shared

@@ -1,12 +1,12 @@
 #!/bin/sh
-# Race met PostgreSQL als afhankelijkheid, in een tijdelijke cluster op poort 5499 (trust, alleen localhost).
-# Gebruik als root (in /root/replay): sh rec_pg.sh   (N=200 voor meer verzoeken; TLS=1: de services praten bij de opname TLS met PostgreSQL)
+# Race with PostgreSQL as dependency, in a temporary cluster on port 5499 (trust, localhost only).
+# Usage as root (in /root/replay): sh rec_pg.sh   (N=200 for more requests; TLS=1: the services speak TLS to PostgreSQL while recording)
 BIN=$(ls -d /usr/lib/postgresql/*/bin | tail -1)
 DATA=/tmp/pg_race
 Q="psql -h 127.0.0.1 -p 5499 -U postgres -qtAc"
 [ -d $DATA ] || su postgres -c "$BIN/initdb -A trust -D $DATA" >/dev/null
 SSL=""
-if [ -n "$TLS" ]; then # eigen testcertificaat, alleen voor deze tijdelijke cluster
+if [ -n "$TLS" ]; then # own test certificate, only for this temporary cluster
   [ -f $DATA/server.key ] || su postgres -c "openssl req -x509 -newkey rsa:2048 -nodes -days 7 -subj /CN=localhost -keyout $DATA/server.key -out $DATA/server.crt" 2>/dev/null
   SSL="-c ssl=on"
   export DEP_SSL=require
@@ -22,9 +22,9 @@ python3 race_pg.py 8001 >/dev/null 2>&1 & A=$!
 python3 race_pg.py 8002 >/dev/null 2>&1 & B=$!
 sleep 2
 python3 race_client.py "${N:-30}" 127.0.0.1:8001 127.0.0.1:8002
-echo "stand na opname: $($Q 'SELECT n FROM stock')"
+echo "state after recording: $($Q 'SELECT n FROM stock')"
 kill $A $B
-unset DEP_SSL # replay: de services praten in klare tekst met de proxy of de stub
+unset DEP_SSL # replay: the services speak plaintext to the proxy or the stub
 sleep 1
 kill -INT $REC
 wait $REC
@@ -32,6 +32,6 @@ cat rec_pg.err
 echo "--- cluster-replay postgres"
 timeout 200 python3 replay_cluster.py race_pg.bin --service "$A=python3 race_pg.py {port}" --service "$B=python3 race_pg.py {port}" \
   --dep-pid "$(head -1 $DATA/postmaster.pid)" --dep 127.0.0.1:5499 --dep-env DEP_PORT --mask 'K\x00\x00\x00\x0c.{8}' --init "$Q 'UPDATE stock SET n = 10'" --check "$Q 'SELECT n FROM stock'" --shim ./replay_clock.so
-echo "--- replay van service A alleen"
+echo "--- replay of service A only"
 timeout 200 python3 replay.py race_pg.bin --pid $A --cmd "python3 race_pg.py {port}" --env "DEP_PORT={stub}" --shim ./replay_clock.so
 su postgres -c "$BIN/pg_ctl -D $DATA -w stop" >/dev/null

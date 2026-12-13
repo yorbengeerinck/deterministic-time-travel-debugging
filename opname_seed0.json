@@ -1,0 +1,242 @@
+{
+ "scenario": "order-race",
+ "seed": 0,
+ "hash": "bc3055be9265ccfb149cc5202d6b7f0937e90b6f1d3a4f81d1aa23ac5181893c",
+ "trace": [
+  {
+   "step": 1,
+   "t": 0,
+   "node": "coordinator",
+   "kind": "msg",
+   "payload": {
+    "from": "client",
+    "body": {
+     "type": "order",
+     "order": "o1"
+    }
+   }
+  },
+  {
+   "step": 2,
+   "t": 5,
+   "node": "coordinator",
+   "kind": "msg",
+   "payload": {
+    "from": "client",
+    "body": {
+     "type": "order",
+     "order": "o2"
+    }
+   }
+  },
+  {
+   "step": 3,
+   "t": 7,
+   "node": "payments",
+   "kind": "msg",
+   "payload": {
+    "from": "coordinator",
+    "body": {
+     "type": "reserve",
+     "order": "o1"
+    }
+   }
+  },
+  {
+   "step": 4,
+   "t": 10,
+   "node": "coordinator",
+   "kind": "msg",
+   "payload": {
+    "from": "client",
+    "body": {
+     "type": "order",
+     "order": "o3"
+    }
+   }
+  },
+  {
+   "step": 5,
+   "t": 11,
+   "node": "inventory",
+   "kind": "msg",
+   "payload": {
+    "from": "coordinator",
+    "body": {
+     "type": "reserve",
+     "order": "o3"
+    }
+   }
+  },
+  {
+   "step": 6,
+   "t": 14,
+   "node": "inventory",
+   "kind": "msg",
+   "payload": {
+    "from": "coordinator",
+    "body": {
+     "type": "reserve",
+     "order": "o1"
+    }
+   }
+  },
+  {
+   "step": 7,
+   "t": 14,
+   "node": "coordinator",
+   "kind": "msg",
+   "payload": {
+    "from": "payments",
+    "body": {
+     "type": "ok",
+     "order": "o1"
+    }
+   }
+  },
+  {
+   "step": 8,
+   "t": 15,
+   "node": "payments",
+   "kind": "msg",
+   "payload": {
+    "from": "coordinator",
+    "body": {
+     "type": "reserve",
+     "order": "o3"
+    }
+   }
+  },
+  {
+   "step": 9,
+   "t": 18,
+   "node": "inventory",
+   "kind": "msg",
+   "payload": {
+    "from": "coordinator",
+    "body": {
+     "type": "reserve",
+     "order": "o2"
+    }
+   }
+  },
+  {
+   "step": 10,
+   "t": 20,
+   "node": "payments",
+   "kind": "msg",
+   "payload": {
+    "from": "coordinator",
+    "body": {
+     "type": "reserve",
+     "order": "o2"
+    }
+   }
+  },
+  {
+   "step": 11,
+   "t": 20,
+   "node": "coordinator",
+   "kind": "msg",
+   "payload": {
+    "from": "inventory",
+    "body": {
+     "type": "ok",
+     "order": "o3"
+    }
+   }
+  },
+  {
+   "step": 12,
+   "t": 22,
+   "node": "coordinator",
+   "kind": "msg",
+   "payload": {
+    "from": "inventory",
+    "body": {
+     "type": "ok",
+     "order": "o1"
+    }
+   }
+  },
+  {
+   "step": 13,
+   "t": 22,
+   "node": "coordinator",
+   "kind": "msg",
+   "payload": {
+    "from": "payments",
+    "body": {
+     "type": "ok",
+     "order": "o3"
+    }
+   }
+  },
+  {
+   "step": 14,
+   "t": 25,
+   "node": "coordinator",
+   "kind": "timer",
+   "payload": {
+    "order": "o1"
+   }
+  },
+  {
+   "step": 15,
+   "t": 30,
+   "node": "coordinator",
+   "kind": "timer",
+   "payload": {
+    "order": "o2"
+   }
+  },
+  {
+   "step": 16,
+   "t": 33,
+   "node": "coordinator",
+   "kind": "msg",
+   "payload": {
+    "from": "inventory",
+    "body": {
+     "type": "ok",
+     "order": "o2"
+    }
+   }
+  },
+  {
+   "step": 17,
+   "t": 33,
+   "node": "coordinator",
+   "kind": "msg",
+   "payload": {
+    "from": "payments",
+    "body": {
+     "type": "ok",
+     "order": "o2"
+    }
+   }
+  },
+  {
+   "step": 18,
+   "t": 35,
+   "node": "coordinator",
+   "kind": "timer",
+   "payload": {
+    "order": "o3"
+   }
+  },
+  {
+   "step": 19,
+   "t": 35,
+   "node": "payments",
+   "kind": "msg",
+   "payload": {
+    "from": "coordinator",
+    "body": {
+     "type": "compensate",
+     "order": "o2"
+    }
+   }
+  }
+ ]
+}

@@ -1,4 +1,4 @@
-// Testdienst in Node.js. Gebruik:
+// Test service in Node.js. Usage:
 //   node nodedemo.js server PORT CONNS
 //   node nodedemo.js client PORT MSGS HOST
 const net = require('net');
@@ -19,9 +19,9 @@ if (mode === 'server') {
     console.log(`PIDS client=${process.pid}`);
     for (let j = 0; j < msgs; j++) sock.write(`n bericht ${j}`);
     sock.write('x'.repeat(200));
-    sock.end(() => console.log(`klaar: 1 client, ${msgs} berichten`));
+    sock.end(() => console.log(`done: 1 client, ${msgs} messages`));
   });
 } else {
-  console.error('gebruik: node nodedemo.js server PORT CONNS | client PORT MSGS HOST');
+  console.error('usage: node nodedemo.js server PORT CONNS | client PORT MSGS HOST');
   process.exit(2);
 }

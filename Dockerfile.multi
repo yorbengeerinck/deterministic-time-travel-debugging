@@ -1,4 +1,4 @@
-# Talen voor het multi-taal-scenario: Node.js, Go en Java (naast Python, C en Perl die al in de basis zitten).
+# Languages for the multi-language scenario: Node.js, Go and Java (besides Python, C and Perl, already in the base).
 FROM ubuntu-local:24.04
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \

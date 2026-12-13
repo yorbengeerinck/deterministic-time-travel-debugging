@@ -1,8 +1,8 @@
-"""Client voor de race-demo: N tegelijke koopverzoeken, verdeeld over services A en B.
+"""Client for the race demo: N concurrent buy requests, spread over services A and B.
 
-Gebruik: python3 race_client.py N HOST_A:PORT_A HOST_B:PORT_B
-CLIENT_TLS=1: de services spreken HTTPS (testcertificaat, niet gecontroleerd).
-Print het aantal verkochte tickets en het aantal 'sold-out'-antwoorden.
+Usage: python3 race_client.py N HOST_A:PORT_A HOST_B:PORT_B
+CLIENT_TLS=1: the services speak HTTPS (test certificate, not verified).
+Prints the number of sold tickets and the number of 'sold-out' answers.
 """
 import http.client
 import os

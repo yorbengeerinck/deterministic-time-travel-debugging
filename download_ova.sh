@@ -1,5 +1,5 @@
 #!/bin/bash
-# Downloadt de Ubuntu 24.04 cloud-OVA (ca. 590 MB) naar de scratchpad.
+# Downloads the Ubuntu 24.04 cloud OVA (about 590 MB) into the scratchpad.
 set -u
 DEST="${DEST:-.}"
 mkdir -p "$DEST"

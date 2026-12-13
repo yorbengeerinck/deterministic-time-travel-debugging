@@ -1,9 +1,9 @@
-"""Controle van de klokshim:
-- krijgt elke thread en elk kindproces de klok van het verzoek dat het las, ook als ze overlappen?
-- bewaart de shim bij de opname wat de service las, en krijgt de service die waarden in volgorde terug?
-- blijven de kloklezingen van OpenSSL zelf buiten beeld?
+"""Check of the clock shim:
+- does every thread and child process get the clock of the request it read, also when they overlap?
+- does the shim store what the service read during recording, and does the service get those values back in order?
+- are the clock reads of OpenSSL itself left out?
 
-Op een Linux-VM in /root/replay: python3 clock_check.py
+On a Linux VM in /root/replay: python3 clock_check.py
 """
 import os
 import socket
@@ -13,7 +13,7 @@ import sys
 from recfile import HDR, clock_records
 from replay import Clock
 
-# leest een verzoek, wacht tot alle verzoeken binnen zijn, en antwoordt met "zijn" tijd
+# reads a request, waits until all requests are in, and answers with "its" time
 SERVICE = """
 import os, socket, sys, threading, time
 s = socket.create_server(('127.0.0.1', 0))
@@ -56,7 +56,7 @@ for mode in ("thread", "fork"):
     failed |= not ok
     print(mode, "ok" if ok else f"FOUT (verwacht, gekregen): {got}")
 
-# opnemen en afspelen: twee kloklezingen per verzoek, via Python (clock_gettime) en rechtstreeks time() uit libc
+# record and replay: two clock reads per request, through Python (clock_gettime) and directly time() from libc
 TWICE = """
 import ctypes, socket, time
 libc = ctypes.CDLL(None)
@@ -90,7 +90,7 @@ if os.path.exists("check.clock"):
     os.remove("check.clock")
 live = ask(dict(os.environ, LD_PRELOAD=shim, RECORD_CLOCK_FILE=os.path.abspath("check.clock")), lambda port: None)
 raw = clock_records("check.clock")
-# kop: tai, pid, tid, fd, soort, lengte (= de gelezen waarde), ...
+# header: tai, pid, tid, fd, kind, length (= the value read), ...
 seen = [h[5] for h in (HDR.unpack_from(raw, i) for i in range(0, len(raw), HDR.size)) if h[4] == 9]
 seconds = [v // 10**9 for v in seen]
 ok = live[1] > live[0] and live[0] in seconds and live[1] in seconds
@@ -104,7 +104,7 @@ ok = got == [1000, 2000]
 failed |= not ok
 print("afspelen in volgorde", "ok" if ok else f"FOUT: {got}")
 
-# OpenSSL leest zelf de tijd (hier: het tijdstip in een nieuwe sessie); dat mag niet bewaard worden
+# OpenSSL reads the time itself (here: the time in a new session); that must not be stored
 OPENSSL = """
 import ctypes
 lib = ctypes.CDLL('libssl.so.3')
@@ -124,5 +124,5 @@ for code in ("pass", "import ctypes; ctypes.CDLL('libssl.so.3')", OPENSSL):
     counts.append(len(clock_records("check.clock")) // HDR.size)
 ok = counts[2] - counts[1] < 20  # 200 nieuwe sessies, en toch nauwelijks extra lezingen
 failed |= not ok
-print("openssl telt niet mee", "ok" if ok else f"FOUT: lezingen {counts}")
+print("openssl does not count", "ok" if ok else f"ERROR: reads {counts}")
 sys.exit(1 if failed else 0)

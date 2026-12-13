@@ -1,7 +1,7 @@
-"""Zet een recorder-opname (binair, zie recfile.py) om naar het dtr-trace-formaat en controleer de cross-host run.
+"""Turn a recorder recording (binary, see recfile.py) into the dtr trace format and check the cross-host run.
 
-Gebruik: python3 rec_check.py <client.bin> <server.bin>
-Rollen: send op de client-host = client, recv op de server-host = server (zoals bij de bpftrace-runs).
+Usage: python3 rec_check.py <client.bin> <server.bin>
+Roles: send on the client host = client, recv on the server host = server (as in the bpftrace runs).
 """
 import sys
 
@@ -10,7 +10,7 @@ from xhost_check import check
 
 
 def load(path, node):
-    """Lees een recorder-opname en geef de send/recv-events in dtr-formaat (open/close laten we weg)."""
+    """Read a recorder recording and return the send/recv events in dtr format (we leave out open/close)."""
     events = [e for e in read_bin(path) if e["kind"] in ("send", "recv")]
     trace = []
     for i, e in enumerate(events):

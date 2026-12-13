@@ -1,6 +1,6 @@
 #!/bin/bash
-# Test: is de pool-afwijking door de willekeurige jitter van de service (Math.random)? Opnemen en replayen zonder jitter.
-# Per run: opname (pool, JITTER=0, stock 3, N=40) en daarna replay met --connmap (geen labels).
+# Test: is the pool deviation caused by the random jitter of the service (Math.random)? Record and replay without jitter.
+# Per run: recording (pool, JITTER=0, stock 3, N=40) and then replay with --connmap (no labels).
 cd /root/uv_koppeling || exit 1
 OUT=det_results.txt
 : > "$OUT"
@@ -32,8 +32,8 @@ for R in 1 2 3; do
     --check "redis-cli -p 6490 get stock" > "$NAME.replay.log" 2>&1
   RC=$?
   {
-    echo "-- $NAME opname: $(cat "$NAME.client.txt") rc=$RC"
-    grep -h -E "doorgelaten|CLUSTER-REPLAY|antwoorden aan clients|anders" "$NAME.replay.log" | sed 's/^/   /'
+    echo "-- $NAME recording: $(cat "$NAME.client.txt") rc=$RC"
+    grep -h -E "let through|CLUSTER-REPLAY|answers to clients|different" "$NAME.replay.log" | sed 's/^/   /'
   } >> "$OUT"
 done
 redis-cli -p 6490 shutdown nosave 2>/dev/null

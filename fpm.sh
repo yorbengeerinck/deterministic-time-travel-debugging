@@ -1,5 +1,5 @@
 #!/bin/sh
-# Start een eigen php-fpm (4 workers) op 127.0.0.1:PORT. Gebruik (als root, in /root/replay): sh fpm.sh PORT
+# Start an own php-fpm (4 workers) on 127.0.0.1:PORT. Usage (as root, in /root/replay): sh fpm.sh PORT
 CONF="/tmp/fpm_$1.conf"
 cat > "$CONF" <<END
 [global]

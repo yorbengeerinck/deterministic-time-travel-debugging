@@ -1,10 +1,10 @@
-// Userspace van de recorder: laadt recorder.bpf.c, leest de ring buffer en schrijft ruwe records (kop + inhoud).
-// Gebruik: ./recorder [-n] [-p NAAM]... [uitvoer.bin]
-//   -n       geen inhoud, alleen lengte en tijd
-//   -p NAAM  volg processen met deze naam (/proc/PID/comm, hoogstens 15 tekens); NAAM* = naam begint zo.
-//            Herhaalbaar; vervangt de standaardlijst, dus geef ook de afhankelijkheid (bv. redis-server) mee.
-//   -s PAD   libssl waaruit de ontsleutelde TLS-inhoud komt (standaard die van het systeem; "" = niet)
-// Stop met Ctrl+C; op stderr komt per procesnaam wat opgenomen is, en het aantal gemiste events (ring buffer vol).
+// Userspace of the recorder: loads recorder.bpf.c, reads the ring buffer and writes raw records (header + content).
+// Usage: ./recorder [-n] [-p NAME]... [output.bin]
+//   -n       no content, only length and time
+//   -p NAME  follow processes with this name (/proc/PID/comm, at most 15 characters); NAME* = name starts with.
+//            Repeatable; replaces the default list, so also pass the dependency (e.g. redis-server).
+//   -s PATH  libssl the decrypted TLS content is taken from (default: the system one; "" = none)
+// Stop with Ctrl+C; stderr shows per process name what was recorded, and the number of missed events (ring buffer full).
 #include <errno.h>
 #include <signal.h>
 #include <stdio.h>
@@ -17,7 +17,7 @@
 #include <bpf/btf.h>
 #include "recorder.skel.h"
 
-// Kop van elk record (40 bytes), gevolgd door datalen bytes inhoud. Zelfde layout als in recorder.bpf.c.
+// Header of each record (40 bytes), followed by datalen bytes of content. Same layout as in recorder.bpf.c.
 struct hdr {
 	__u64 tai;
 	__u32 pid;
@@ -37,7 +37,7 @@ static void on_sig(int sig) { (void)sig; stop = 1; }
 #define LIBSSL "/usr/lib/x86_64-linux-gnu/libssl.so.3"
 static unsigned long long tls_conns;
 
-// Uprobes op libssl. Ontbreekt een functie (andere versie), dan gaat de rest gewoon door.
+// Uprobes on libssl. If a function is missing (other version), the rest still works.
 static void attach_tls(struct recorder_bpf *skel, const char *path)
 {
 	struct {
@@ -51,27 +51,27 @@ static void attach_tls(struct recorder_bpf *skel, const char *path)
 		OTHER("SSL_peek"), OTHER("SSL_peek_ex"),
 	};
 	if (access(path, R_OK)) {
-		fprintf(stderr, "libssl niet gevonden (%s): TLS wordt niet ontsleuteld\n", path);
+		fprintf(stderr, "libssl not found (%s): TLS is not decrypted\n", path);
 		return;
 	}
 	for (size_t i = 0; i < sizeof(hooks) / sizeof(hooks[0]); i++) {
 		LIBBPF_OPTS(bpf_uprobe_opts, enter, .func_name = hooks[i].func);
 		LIBBPF_OPTS(bpf_uprobe_opts, leave, .func_name = hooks[i].func, .retprobe = true);
-		// eerst de uitgang: anders kan een aanroep wel binnenkomen en nooit afgesloten worden
-		// de links blijven open tot het proces stopt
+		// the exit first: otherwise a call could be entered and never closed
+		// the links stay open until the process stops
 		if (!bpf_program__attach_uprobe_opts(hooks[i].leave, -1, path, 0, &leave) ||
 		    !bpf_program__attach_uprobe_opts(hooks[i].enter, -1, path, 0, &enter))
-			fprintf(stderr, "uprobe op %s mislukt: %s\n", hooks[i].func, strerror(errno));
+			fprintf(stderr, "uprobe on %s failed: %s\n", hooks[i].func, strerror(errno));
 	}
 }
 
 static const char *default_names[] = { "tgo", "tgoc", "tsrv", "tcli", "node", "java", "ruby", "php", "perl",
 	"python3", "redis-server", "memcached", "postgres", "php-fpm8.4", "gunicorn*" };
 
-// Overzicht per procesnaam, zodat een gemiste service al bij de opname opvalt en niet pas bij de replay.
+// Overview per process name, so that a missed service is noticed at recording time and not only at replay.
 #define MAX_PID (1 << 22)
-#define MAX_SEEN 64 // shortcut: verdere namen komen samen in de laatste regel
-static unsigned char name_of[MAX_PID], parent_name[MAX_PID]; // index + 1 in seen, 0 = onbekend
+#define MAX_SEEN 64 // shortcut: further names are merged into the last line
+static unsigned char name_of[MAX_PID], parent_name[MAX_PID]; // index + 1 in seen, 0 = unknown
 static struct { char comm[16]; unsigned long long msgs; unsigned procs; } seen[MAX_SEEN];
 static int nseen;
 
@@ -85,7 +85,7 @@ static int name_index(__u32 pid)
 			comm[strcspn(comm, "\n")] = 0;
 		fclose(f);
 	}
-	if (!comm[0]) { // al gestopt: een kind heet zoals zijn ouder
+	if (!comm[0]) { // already stopped: a child is named after its parent
 		if (parent_name[pid])
 			return parent_name[pid] - 1;
 		strcpy(comm, "?");
@@ -104,7 +104,7 @@ static void count_event(const struct hdr *h)
 	__u32 pid = h->pid % MAX_PID;
 	if (h->kind == 8) {
 		tls_conns++;
-	} else if (h->kind == 7) { // fork: len = ouder
+	} else if (h->kind == 7) { // fork: len = parent
 		__u32 parent = (__u64)h->len % MAX_PID;
 		name_of[pid] = 0;
 		parent_name[pid] = name_of[parent] ? name_of[parent] : parent_name[parent];
@@ -125,17 +125,17 @@ static void print_summary(void)
 	for (int i = 0; i < nseen; i++) {
 		total += seen[i].msgs;
 		if (seen[i].msgs)
-			fprintf(stderr, "opgenomen: %s: %llu berichten, processen: %u\n", seen[i].comm, seen[i].msgs,
+			fprintf(stderr, "recorded: %s: %llu messages, processes: %u\n", seen[i].comm, seen[i].msgs,
 				seen[i].procs);
 	}
 	if (tls_conns)
-		fprintf(stderr, "TLS: %llu verbindingen, inhoud uit libssl\n", tls_conns);
+		fprintf(stderr, "TLS: %llu connections, content from libssl\n", tls_conns);
 	if (!total)
-		fprintf(stderr, "niets opgenomen: geen gevolgd proces had netwerkverkeer. Staat de naam uit "
-				"/proc/PID/comm bij -p?\n");
+		fprintf(stderr, "nothing recorded: no followed process had network traffic. Is the name from "
+				"/proc/PID/comm in -p?\n");
 }
 
-// Zet de te volgen namen in de rodata van het BPF-programma. Geeft -1 bij een ongeldige naam.
+// Put the names to follow into the rodata of the BPF program. Returns -1 on an invalid name.
 static int set_targets(struct recorder_bpf *skel, const char **names, int n)
 {
 	for (int i = 0; i < n; i++) {
@@ -143,7 +143,7 @@ static int set_targets(struct recorder_bpf *skel, const char **names, int n)
 		int prefix = len && names[i][len - 1] == '*';
 		len -= prefix;
 		if (!len || len > 15) {
-			fprintf(stderr, "ongeldige procesnaam '%s' (1 tot 15 tekens, eventueel met * erachter)\n", names[i]);
+			fprintf(stderr, "invalid process name '%s' (1 to 15 characters, optionally followed by *)\n", names[i]);
 			return -1;
 		}
 		memcpy((char *)skel->rodata->targets[i], names[i], len);
@@ -153,8 +153,8 @@ static int set_targets(struct recorder_bpf *skel, const char **names, int n)
 	return 0;
 }
 
-// Per event alleen de ruwe struct wegschrijven: geen tekstopmaak in de userspace (die kostte te veel CPU).
-// Omzetten naar leesbare regels gebeurt later in Python (rec_check.py).
+// Write only the raw struct per event: no text formatting in userspace (that cost too much CPU).
+// Turning it into readable lines happens later in Python (rec_check.py).
 static int handle_event(void *ctx, void *data, size_t size)
 {
 	(void)ctx;
@@ -209,11 +209,11 @@ int main(int argc, char **argv)
 	libbpf_set_strict_mode(LIBBPF_STRICT_ALL);
 	skel = recorder_bpf__open();
 	if (!skel) {
-		fprintf(stderr, "open mislukt\n");
+		fprintf(stderr, "open failed\n");
 		return 1;
 	}
 	skel->rodata->capture_data = capture;
-	// io_uring_submit_req (vanaf 6.4) of io_uring_submit_sqe (6.1): alleen de tracepoint laden die bestaat
+	// io_uring_submit_req (from 6.4) or io_uring_submit_sqe (6.1): only load the tracepoint that exists
 	struct btf *kbtf = btf__load_vmlinux_btf();
 	int has_new = kbtf && btf__find_by_name_kind(kbtf, "btf_trace_io_uring_submit_req", BTF_KIND_TYPEDEF) > 0;
 	btf__free(kbtf);
@@ -225,24 +225,24 @@ int main(int argc, char **argv)
 	}
 	err = recorder_bpf__load(skel);
 	if (err) {
-		fprintf(stderr, "load mislukt: %d\n", err);
+		fprintf(stderr, "load failed: %d\n", err);
 		goto cleanup;
 	}
 	err = recorder_bpf__attach(skel);
 	if (err) {
-		fprintf(stderr, "attach mislukt: %d\n", err);
+		fprintf(stderr, "attach failed: %d\n", err);
 		goto cleanup;
 	}
 	if (*libssl)
 		attach_tls(skel, libssl);
 	rb = ring_buffer__new(bpf_map__fd(skel->maps.rb), handle_event, NULL, NULL);
 	if (!rb) {
-		fprintf(stderr, "ring buffer mislukt\n");
+		fprintf(stderr, "ring buffer failed\n");
 		err = 1;
 		goto cleanup;
 	}
 
-	// Klokrecord (soort 6): len = wandklok - TAI in ns, zodat een replay TAI-tijden naar wandkloktijd omzet.
+	// Clock record (kind 6): len = wall clock - TAI in ns, so a replay can convert TAI times to wall clock time.
 	{
 		struct timespec rt, tai;
 		clock_gettime(CLOCK_REALTIME, &rt);
@@ -257,17 +257,17 @@ int main(int argc, char **argv)
 
 	signal(SIGINT, on_sig);
 	signal(SIGTERM, on_sig);
-	// Geen wake-up per event in de kernel: we lezen de buffer elke 10 ms leeg.
+	// No wake-up per event in the kernel: we drain the buffer every 10 ms.
 	while (!stop) {
 		err = ring_buffer__consume(rb);
 		if (err < 0 && err != -EINTR)
 			break;
 		usleep(10000);
 	}
-	// laatste events die nog in de buffer zitten
+	// last events still in the buffer
 	ring_buffer__consume(rb);
 	print_summary();
-	fprintf(stderr, "gemiste events (ring buffer vol): %llu\n", (unsigned long long)read_drops(skel));
+	fprintf(stderr, "missed events (ring buffer full): %llu\n", (unsigned long long)read_drops(skel));
 
 cleanup:
 	ring_buffer__free(rb);

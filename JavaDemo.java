@@ -1,4 +1,4 @@
-// Testdienst in Java (klassieke java.net.Socket, die libc send()/recv() gebruikt). Gebruik:
+// Test service in Java (classic java.net.Socket, which uses libc send()/recv()). Usage:
 //   java JavaDemo.java server PORT CONNS
 //   java JavaDemo.java client PORT MSGS HOST
 import java.io.*;
@@ -32,7 +32,7 @@ public class JavaDemo {
                 out.write(("x".repeat(200)).getBytes());
                 out.flush();
             }
-            System.out.println("klaar: 1 client, " + msgs + " berichten");
+            System.out.println("done: 1 client, " + msgs + " messages");
         }
     }
 }

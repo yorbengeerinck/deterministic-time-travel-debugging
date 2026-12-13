@@ -8,8 +8,8 @@ import (
 	"time"
 )
 
-// dtrBind koppelt de goroutine die deze verbinding bedient aan de klok-overlay (time/dtr_clock.go). De ruwe fd
-// komt via SyscallConn zonder dup (zodat de fd niet verandert).
+// dtrBind links the goroutine that serves this connection to the clock overlay (time/dtr_clock.go). The raw fd
+// comes through SyscallConn without dup (so that the fd does not change).
 func dtrBind(conn net.Conn) {
 	tcp, ok := conn.RemoteAddr().(*net.TCPAddr)
 	if !ok {
@@ -24,13 +24,13 @@ func dtrBind(conn net.Conn) {
 	time.DtrBindConn(tcp.Port, fd)
 }
 
-// dtrUnbind: het einde van de verbinding (zelfde goroutine als dtrBind).
+// dtrUnbind: the end of the connection (same goroutine as dtrBind).
 func dtrUnbind() {
 	time.DtrUnbindConn()
 }
 
-// dtrDateNow: bij de replay (DTR_DATE_FILE gezet, zie replay.py DateSlots) de opgenomen Date-seconde voor deze
-// clientpoort; anders de echte klok (opname en gewone run).
+// dtrDateNow: during replay (DTR_DATE_FILE set, see replay.py DateSlots) the recorded Date second for this
+// client port; otherwise the real clock (recording and normal run).
 func dtrDateNow(addr net.Addr) time.Time {
 	path := os.Getenv("DTR_DATE_FILE")
 	tcp, ok := addr.(*net.TCPAddr)

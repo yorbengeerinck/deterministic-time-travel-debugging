@@ -1,4 +1,4 @@
-// Controle: io_uring SENDMSG en RECVMSG (twee iovecs). Gebruik: ./uring_msg_check PORT (in de recorder met -p uring_msg_check)
+// Check: io_uring SENDMSG and RECVMSG (two iovecs). Usage: ./uring_msg_check PORT (in the recorder with -p uring_msg_check)
 #include <arpa/inet.h>
 #include <liburing.h>
 #include <netinet/in.h>

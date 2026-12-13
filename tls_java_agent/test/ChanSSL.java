@@ -6,7 +6,7 @@ import java.nio.channels.SocketChannel;
 import java.nio.charset.StandardCharsets;
 import javax.net.ssl.*;
 
-// HttpServer: per verzoek een TLS-verbinding (SSLEngine over een SocketChannel) naar Dep (DEP_PORT).
+// HttpServer: per request a TLS connection (SSLEngine over a SocketChannel) to Dep (DEP_PORT).
 public class ChanSSL {
     static final int DEP = Integer.parseInt(System.getenv("DEP_PORT"));
 

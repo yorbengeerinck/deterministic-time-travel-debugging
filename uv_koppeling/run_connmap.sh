@@ -1,5 +1,5 @@
 #!/bin/bash
-# Route 1 testen: replay met --connmap (geen klant-attributie, geen labels) op de bestaande opnamen.
+# Test route 1: replay with --connmap (no client attribution, no labels) on the existing recordings.
 cd /root/uv_koppeling || exit 1
 OUT=connmap_results.txt
 : > "$OUT"
@@ -19,7 +19,7 @@ for V in race_pool race_app; do
     RC=$?
     {
       echo "-- $NAME connmap rc=$RC"
-      grep -h -E "doorgelaten|CLUSTER-REPLAY|antwoorden aan clients|anders|niet" "connmap_$NAME.log" | sed 's/^/   /'
+      grep -h -E "let through|CLUSTER-REPLAY|answers to clients|different|not" "connmap_$NAME.log" | sed 's/^/   /'
     } >> "$OUT"
   done
 done

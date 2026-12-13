@@ -1,15 +1,15 @@
 #!/bin/bash
-# Multi-taal-scenario: Node, Go en Java als server+client in eigen containers.
-# bpftrace (trace_sys.bt, syscall-tracepoints) start VÓÓR de containers, zodat elke socket() en
-# accept() wordt gezien; anders ontbreekt de fd-koppeling en worden die verbindingen gemist.
-# Draai met: sudo bash run_multi_poc.sh
+# Multi-language scenario: Node, Go and Java as server and client in their own containers.
+# bpftrace (trace_sys.bt, syscall tracepoints) starts BEFORE the containers, so that every socket() and
+# accept() is seen; otherwise the fd link is missing and those connections are lost.
+# Run with: sudo bash run_multi_poc.sh
 set -u
 cd "$(dirname "$0")"
 IMG=ubuntu-multi2:24.04
 NET=multitest
 BPF_LOG=uprobe_bpf_multi.txt
-# trace_sys.bt gebruikt tracepoint-argumenten en heeft kernel-headers nodig (kconfig.h, generated/).
-# De WSL-headers zijn onvolledig; de Ubuntu-headers (zie README) werken hiervoor.
+# trace_sys.bt uses tracepoint arguments and needs kernel headers (kconfig.h, generated/).
+# The WSL headers are incomplete; the Ubuntu headers (see README) work for this.
 KSRC=$(ls -d /usr/src/linux-headers-*-generic 2>/dev/null | head -1)
 if [ -n "$KSRC" ]; then
   export BPFTRACE_KERNEL_SOURCE="$KSRC" BPFTRACE_KERNEL_BUILD="$KSRC"
@@ -65,4 +65,4 @@ sleep 2
 kill -INT "$BT" 2>/dev/null
 wait "$BT" 2>/dev/null
 docker network rm "$NET" >/dev/null 2>&1
-echo "--- klaar: $BPF_LOG en uprobe_app_multi_<taal>_{srv,cli}.txt"
+echo "--- done: $BPF_LOG and uprobe_app_multi_<language>_{srv,cli}.txt"

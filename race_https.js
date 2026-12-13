@@ -1,5 +1,5 @@
-// Zelfde race als race_app.js, maar met HTTPS aan de serverkant. Gebruik: TLS_KEY=key.pem TLS_CERT=cert.pem node race_https.js PORT
-// Redis blijft gewoon (klare tekst). Met THREADED=1: een Redis-verbinding per verzoek.
+// Same race as race_app.js, but with HTTPS on the server side. Usage: TLS_KEY=key.pem TLS_CERT=cert.pem node race_https.js PORT
+// Redis stays plain (plaintext). With THREADED=1: one Redis connection per request.
 "use strict";
 const https = require("https");
 const fs = require("fs");
@@ -32,7 +32,7 @@ async function buy({ cmd }) {
   const r = await cmd("GET", "stock");
   const stock = r.startsWith("$-1") ? 0 : Number(r.split("\r\n")[1]);
   if (stock <= 0) return "sold-out";
-  await new Promise((ok) => setTimeout(ok, 5)); // bewust venster: de andere service leest nu dezelfde waarde
+  await new Promise((ok) => setTimeout(ok, 5)); // deliberate window: the other service now reads the same value
   await cmd("SET", "stock", stock - 1);
   return "ok";
 }

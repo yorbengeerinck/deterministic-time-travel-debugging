@@ -1,4 +1,4 @@
-// Testdienst in Go. Gebruik:
+// Test service in Go. Usage:
 //   tgo server PORT CONNS
 //   tgo client PORT MSGS HOST
 package main
@@ -44,5 +44,5 @@ func main() {
 	}
 	fmt.Fprint(c, strings.Repeat("x", 200))
 	c.Close()
-	fmt.Printf("klaar: 1 client, %d berichten\n", msgs)
+	fmt.Printf("done: 1 client, %d messages\n", msgs)
 }
