@@ -85,3 +85,6 @@ Copyright (c) 2026 Yorben Geerinck. All rights reserved, except as granted by th
 You may read, use, study and improve this code for noncommercial purposes, and share your improvements under the same
 license. **Commercial use of any kind requires prior written permission from the copyright holder.** This is a
 source-available license, not an OSI open source license. See [LICENSE.md](LICENSE.md).
+
+Exception: the eBPF kernel programs (`recorder.bpf.c`, `uv_koppeling/uvtap.bpf.c`) are
+[GPL-2.0-only](LICENSES/GPL-2.0.txt).

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Yorben Geerinck. This file is GPL-2.0, unlike the rest of the project, see LICENSE.md.
 // eBPF core of the recorder: captures socket traffic in a ring buffer, with full content (up to 8 KB per event)
 // and the opening and closing of connections, so that a replay can play the byte stream per connection.
 // fexit probes (BPF trampolines): arguments and return value in one probe, no enter/exit pair.

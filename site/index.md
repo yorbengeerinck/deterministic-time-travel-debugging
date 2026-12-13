@@ -51,4 +51,5 @@ dependency is not in the recording. The full list is in [how it works](how-it-wo
 ## License
 
 Source available, noncommercial only (PolyForm Noncommercial 1.0.0). Commercial use needs written permission.
+Exception: the two eBPF kernel programs are GPL-2.0-only.
 [Source on GitHub](https://github.com/yorbengeerinck/deterministic-time-travel-debugging).

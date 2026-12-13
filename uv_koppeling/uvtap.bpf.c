@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Yorben Geerinck. This file is GPL-2.0, unlike the rest of the project, see LICENSE.md.
 // uvtap.bpf.c: libuv tap on the node binary, without changing anything in the app.
 // Offsets for libuv 1.50.0-2 (Debian trixie), from the dbgsym DWARF. fd is at offset 184 in uv_stream_t.
 //   uv__read(stream)        0x1bfb0  enter zet de actieve leesverbinding van deze thread; return wist die.

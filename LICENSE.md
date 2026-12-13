@@ -20,6 +20,10 @@ license.
 
 ## Parts that are not covered by this license
 
+The two eBPF kernel programs, `recorder.bpf.c` and `uv_koppeling/uvtap.bpf.c`, are licensed under the **GNU General
+Public License, version 2 only** (GPL-2.0-only), see [LICENSES/GPL-2.0.txt](LICENSES/GPL-2.0.txt). The kernel only
+gives the helpers they need to GPL-compatible programs. The GPL allows commercial use of these two files.
+
 `go_clock/server.go`, `go_overlay/server.go` and `go_clock/time_dtr/time.go.patched` are modified copies of files from
 the Go standard library. They stay under the Go license (BSD-3-Clause) of the Go Authors, see
 [third_party/go/LICENSE](third_party/go/LICENSE). The changes made to them are marked with `dtr`.
