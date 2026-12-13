@@ -51,4 +51,4 @@ dependency is not in the recording. The full list is in [how it works](how-it-wo
 ## License
 
 Source available, noncommercial only (PolyForm Noncommercial 1.0.0). Commercial use needs written permission.
-[Source on GitHub](https://github.com/yorbengeerinck/time-travel-debugging).
+[Source on GitHub](https://github.com/yorbengeerinck/deterministic-time-travel-debugging).

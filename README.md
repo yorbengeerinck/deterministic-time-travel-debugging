@@ -8,7 +8,7 @@ proxy in front of their real dependency (Redis, PostgreSQL, memcached) that only
 recorded order. The interleaving that caused the bug happens again, and every answer is compared with the recording.
 
 Full explanation of every mechanism: [docs/how-it-works.md](docs/how-it-works.md). Website:
-https://yorbengeerinck.github.io/time-travel-debugging/ (built from `docs/` by GitHub Actions).
+https://yorbengeerinck.github.io/deterministic-time-travel-debugging/ (built from `docs/` by GitHub Actions).
 
 ## What it does
 
