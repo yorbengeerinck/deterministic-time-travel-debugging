@@ -3,7 +3,7 @@
 This document explains the whole system, from the kernel hooks that capture traffic to the coordinator that
 replays the order of goroutines across services. It is long on purpose. Every mechanism is described together with
 the reason it exists and the limit it has. Numbers come from measurements on the test machines (Debian 13 with
-kernel 6.12.118 and Debian 12 with kernel 6.1.0-47); the development log in `PUBLICATIE_PLAN.md` has the raw notes.
+kernel 6.12.118 and Debian 12 with kernel 6.1.0-47); the development log in [development-log.md](development-log.md) summarises the history.
 
 Contents
 

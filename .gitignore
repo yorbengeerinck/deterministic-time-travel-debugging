@@ -12,3 +12,7 @@ tsrv
 *.pem
 *.key
 .env*
+
+# Private notes (kept locally, not published)
+notes/
+_site/
