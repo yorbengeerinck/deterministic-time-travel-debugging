@@ -216,7 +216,13 @@ int main(int argc, char **argv)
 	// io_uring_submit_req (from 6.4) or io_uring_submit_sqe (6.1): only load the tracepoint that exists
 	struct btf *kbtf = btf__load_vmlinux_btf();
 	int has_new = kbtf && btf__find_by_name_kind(kbtf, "btf_trace_io_uring_submit_req", BTF_KIND_TYPEDEF) > 0;
+	// io_uring_complete: newer kernels pass a cqe instead of user_data/res/cflags (4 typedef parameters instead of 6)
+	int id = kbtf ? btf__find_by_name_kind(kbtf, "btf_trace_io_uring_complete", BTF_KIND_TYPEDEF) : -1;
+	const struct btf_type *t = id > 0 ? btf__type_by_id(kbtf, btf__type_by_id(kbtf, id)->type) : NULL;
+	const struct btf_type *proto = t ? btf__type_by_id(kbtf, t->type) : NULL; // typedef -> pointer -> prototype
+	int cqe_args = proto && btf_vlen(proto) == 4;
 	btf__free(kbtf);
+	bpf_program__set_autoload(cqe_args ? skel->progs.io_uring_done : skel->progs.io_uring_done_cqe, false);
 	bpf_program__set_autoload(has_new ? skel->progs.io_uring_sub_old : skel->progs.io_uring_sub, false);
 	if (n ? set_targets(skel, names, n)
 	      : set_targets(skel, default_names, sizeof(default_names) / sizeof(default_names[0]))) {

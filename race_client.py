@@ -36,4 +36,4 @@ for t in threads:
     t.join()
 
 ok = results.count("ok")
-print(f"verkocht: {ok}, sold-out: {results.count('sold-out')}, aanvragen: {n}")
+print(f"sold: {ok}, sold-out: {results.count('sold-out')}, requests: {n}")

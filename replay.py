@@ -491,7 +491,7 @@ def play_outbound_order(conn, sess_no, sess, report):
     conn = server_side_tls(conn)  # the service may speak TLS (SSLEngine client): then the stub speaks TLS back
     for seg_no, (kind, data, _) in enumerate(sess["segs"]):
         if kind == "send":  # the service sent this to its dependency
-            report.compare("out", f"verbinding {sess_no}, segment {seg_no}", data, read_exact(conn, len(data)))
+            report.compare("out", f"connection {sess_no}, segment {seg_no}", data, read_exact(conn, len(data)))
         else:               # the dependency answered this
             conn.sendall(data)
     conn.close()
@@ -632,7 +632,7 @@ def play_inbound(port, sess_no, sess, report, clock, tags=None, dates=None, cloc
                 clock.set_tai(nxt, conn.getsockname()[1], sess.get("reads", {}).get(seg_no + 1))
             conn.sendall(data)
         else:               # the service sent this back
-            report.compare("in", f"verbinding {sess_no}, segment {seg_no}", data, read_exact(conn, len(data)))
+            report.compare("in", f"connection {sess_no}, segment {seg_no}", data, read_exact(conn, len(data)))
     if tags:
         tags.unbind(conn.getsockname()[1], sess["start"])
     conn.close()

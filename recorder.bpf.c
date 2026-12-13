@@ -401,8 +401,22 @@ static __always_inline void multishot_recv(void *tp_ctx, __u64 user_data, int re
 	output_as(o->pid, o->pid, o->fd, K_RECV, res, buf, capture_data && buf ? n : 0);
 }
 
-SEC("tp_btf/io_uring_complete")
-int BPF_PROG(io_uring_done, void *tp_ctx, struct io_kiocb *req, __u64 user_data, int res, __u32 cflags)
+// From kernel 6.13 (or so) io_kiocb has tctx->task instead of task. CO-RE flavours pick the one the kernel has.
+struct io_uring_task___new { struct task_struct *task; } __attribute__((preserve_access_index));
+struct io_kiocb___new {
+	struct task_struct *task;
+	struct io_uring_task___new *tctx;
+} __attribute__((preserve_access_index));
+
+static __always_inline struct task_struct *req_task(struct io_kiocb *req)
+{
+	struct io_kiocb___new *r = (void *)req;
+	if (bpf_core_field_exists(r->task))
+		return BPF_CORE_READ(r, task);
+	return BPF_CORE_READ(r, tctx, task);
+}
+
+static __always_inline int io_done(void *tp_ctx, struct io_kiocb *req, __u64 user_data, int res, __u32 cflags)
 {
 	if (!req) {
 		multishot_recv(tp_ctx, user_data, res, cflags);
@@ -411,7 +425,7 @@ int BPF_PROG(io_uring_done, void *tp_ctx, struct io_kiocb *req, __u64 user_data,
 	__u8 opcode = BPF_CORE_READ(req, opcode);
 	if (opcode == 16) {
 		// shortcut: connect on a socket we do not know yet looks the fd up in the fd table (bpf_loop over MAX_FD)
-		struct task_struct *task = BPF_CORE_READ(req, task);
+		struct task_struct *task = req_task(req);
 		struct file *file = BPF_CORE_READ(req, file);
 		__u64 sock = (__u64)BPF_CORE_READ(file, private_data);
 		if (res != 0 || !task || !sock || !is_target_task(task) || bpf_map_lookup_elem(&sock_owner, &sock))
@@ -456,6 +470,20 @@ int BPF_PROG(io_uring_done, void *tp_ctx, struct io_kiocb *req, __u64 user_data,
 	__u32 n = res < MAX_DATA ? res : MAX_DATA;
 	output_as(o->pid, o->pid, o->fd, opcode == 26 ? K_SEND : K_RECV, res, buf, capture_data ? n : 0);
 	return 0;
+}
+
+// The completion tracepoint changed: (ctx, req, user_data, res, cflags) before, (ctx, req, cqe) on newer kernels.
+// recorder.c loads only the version that matches the kernel.
+SEC("tp_btf/io_uring_complete")
+int BPF_PROG(io_uring_done, void *tp_ctx, struct io_kiocb *req, __u64 user_data, int res, __u32 cflags)
+{
+	return io_done(tp_ctx, req, user_data, res, cflags);
+}
+
+SEC("tp_btf/io_uring_complete")
+int BPF_PROG(io_uring_done_cqe, void *tp_ctx, struct io_kiocb *req, struct io_uring_cqe *cqe)
+{
+	return io_done(tp_ctx, req, BPF_CORE_READ(cqe, user_data), BPF_CORE_READ(cqe, res), BPF_CORE_READ(cqe, flags));
 }
 
 // Forking services (prefork, or a process per request): the child inherits the followed sockets of the parent.

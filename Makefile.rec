@@ -1,9 +1,9 @@
-# Bouwen van de recorder. Vereist: clang, bpftool, libbpf-dev, libelf-dev, zlib1g-dev, BTF op de kernel.
+# Build of the recorder. Needs: clang, bpftool, libbpf-dev, libelf-dev, zlib1g-dev, BTF on the kernel.
 # Usage: make -f Makefile.rec
 CLANG ?= clang
 BPFTOOL ?= bpftool
 
-.DELETE_ON_ERROR: # anders blijft na een fout een lege recorder.skel.h staan
+.DELETE_ON_ERROR: # otherwise an empty recorder.skel.h stays after an error
 
 all: recorder
 

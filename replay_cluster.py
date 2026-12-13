@@ -273,7 +273,7 @@ def proxy_conn(conn, pid, claims, seq, dep, diffs, lock, masks=(), service=None)
             real = read_exact(up, len(reply), timeout=5) if reply else b""
             if masked(real, masks) != masked(reply, masks):
                 i = first_diff(reply, real)
-                note(f", antwoord {k}: opname {reply[max(0, i - 10):i + 30]!r}, echt {real[max(0, i - 10):i + 30]!r}")
+                note(f", answer {k}: recorded {reply[max(0, i - 10):i + 30]!r}, real {real[max(0, i - 10):i + 30]!r}")
             if k is not None:  # count first: after sendall the service can already answer and the replay can already end
                 seq.advance(pid, k)
             conn.sendall(real)

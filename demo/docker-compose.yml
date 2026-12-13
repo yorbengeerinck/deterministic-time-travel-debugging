@@ -1,0 +1,8 @@
+services:
+  demo:
+    build:
+      context: ..
+      dockerfile: demo/Dockerfile
+    # eBPF needs root and the host kernel; pid: host lets the recorder name the processes it saw.
+    privileged: true
+    pid: host
