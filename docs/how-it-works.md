@@ -68,22 +68,22 @@ for byte with the recording, and every replay is checked with a negative control
    kernel TAI time, pid and thread id                 from the recording instead of a real dependency
         │
         ▼
-   recording.bin  ──►  sessions_of()  ──►  conversations per connection  ──►  replay.py / replay_cluster.py
+   recording.bin  ──►  sessions_of()  ──►  conversations per connection  ──►  replay/replay.py / replay/replay_cluster.py
 ```
 
 Components and files:
 
 | Component | Files | Role |
 |---|---|---|
-| Recorder | `recorder.bpf.c`, `recorder.c`, `Makefile.rec` | eBPF program and loader; writes `.bin` recordings |
-| Record reader | `recfile.py` | Parses the binary format, merges the clock file |
-| Conversation builder | `replay.py: sessions_of` | Turns events into connections with ordered segments |
-| Single-service replay | `replay.py` | Replays one service against a stub and recorded clients |
-| Cluster replay | `replay_cluster.py` | Replays several services against a real dependency through an ordering proxy |
-| Clock shim | `replay_clock.c` | `LD_PRELOAD` library for the wall clock (record and replay) |
-| Go overlays | `go_clock/`, `go_clock/bg/` | `go build -overlay` patches for `net/http` and `time` |
-| Plaintext tags | `node_tag.js`, `tls_go_java/`, `tls_java_agent/` | Report TLS plaintext and request ownership from inside a service |
-| Simulator | `dtr.py`, `scenario.py`, `demo.py`, `trace_player.py` | Fully deterministic simulation with time travel |
+| Recorder | `recorder/recorder.bpf.c`, `recorder/recorder.c`, `recorder/Makefile.rec` | eBPF program and loader; writes `.bin` recordings |
+| Record reader | `replay/recfile.py` | Parses the binary format, merges the clock file |
+| Conversation builder | `replay/replay.py: sessions_of` | Turns events into connections with ordered segments |
+| Single-service replay | `replay/replay.py` | Replays one service against a stub and recorded clients |
+| Cluster replay | `replay/replay_cluster.py` | Replays several services against a real dependency through an ordering proxy |
+| Clock shim | `replay/replay_clock.c` | `LD_PRELOAD` library for the wall clock (record and replay) |
+| Go overlays | `integrations/go_clock/`, `integrations/go_clock/bg/` | `go build -overlay` patches for `net/http` and `time` |
+| Plaintext tags | `replay/node_tag.js`, `integrations/tls_go_java/`, `integrations/tls_java_agent/` | Report TLS plaintext and request ownership from inside a service |
+| Simulator | `simulator/dtr.py`, `simulator/scenario.py`, `simulator/demo.py`, `simulator/trace_player.py` | Fully deterministic simulation with time travel |
 
 ## 4. Recording: the eBPF recorder
 
@@ -103,7 +103,7 @@ Stop with Ctrl+C. On exit the recorder prints, per process name, how many messag
 recorded nothing, and reports how many events were dropped because the ring buffer was full. A forgotten `-p` is
 therefore visible at recording time.
 
-Build requirements: clang, bpftool, libbpf and a kernel with BTF (`/sys/kernel/btf/vmlinux`). `make -f Makefile.rec`
+Build requirements: clang, bpftool, libbpf and a kernel with BTF (`/sys/kernel/btf/vmlinux`). `make -C recorder -f Makefile.rec`
 generates `vmlinux.h`, compiles the eBPF object, generates the skeleton and links `recorder`.
 
 ### 4.2 Which processes are followed
@@ -273,7 +273,7 @@ How it is built:
 ## 7. Replaying one service
 
 ```
-python3 replay.py recording.bin --pid PID --cmd "command {port}" [--env NAME=value] [--match order|content] \
+python3 replay/replay.py recording.bin --pid PID --cmd "command {port}" [--env NAME=value] [--match order|content] \
     [--free TEXT] [--shim ./replay_clock.so] [--port N]
 ```
 
@@ -322,7 +322,7 @@ identical. A stopped service, a truncated recording and undecrypted TLS are repo
 ## 8. Replaying a whole cluster
 
 ```
-python3 replay_cluster.py rec_host1.bin [rec_host2.bin ...] \
+python3 replay/replay_cluster.py rec_host1.bin [rec_host2.bin ...] \
     --service "PID=command {port}" --service "PID2=command {port}" \
     --dep 127.0.0.1:6379 --dep-env REDIS_PORT [--dep-pid PID] \
     [--concurrent] [--free TEXT] [--mask REGEX] [--init CMD] [--check CMD] [--shim PATH]
@@ -404,8 +404,8 @@ also talks to the dependency.
 Redis breaks the thread rule: the worker never read anything. Measured: 2 to 4 wrong bodies out of 200 with the shim.
 Two fixes exist: let the worker read the request itself, or use the Java agent below, which labels every write.
 
-**Event loops.** Node serves all requests in one thread, so the thread id says nothing. `node_tag.js` (loaded with
-`node --require ./node_tag.js`) runs every HTTP request in an `AsyncLocalStorage` context. Promises, timers and socket
+**Event loops.** Node serves all requests in one thread, so the thread id says nothing. `replay/node_tag.js` (loaded with
+`node --require ./replay/node_tag.js`) runs every HTTP request in an `AsyncLocalStorage` context. Promises, timers and socket
 callbacks started by the handler inherit that context. When the service writes to another socket inside such a
 context, the preload first sends a `DTRTAG` label. In the recording, `sessions_of` attaches every label to the last
 not yet labelled send on that connection (an earlier version required the label within 5 ms and lost labels that came
@@ -414,13 +414,13 @@ the next label of its port. The replay only waits for labels (up to 2 s) when th
 replay.
 
 **Go.** The Go race demo sends a `DTRTAG` before every Redis write; the incoming fd comes from
-`http.Server.ConnContext`. The TLS tag package (`tls_go_java/go/tag`) does the same for TLS services.
+`http.Server.ConnContext`. The TLS tag package (`integrations/tls_go_java/go/tag`) does the same for TLS services.
 
-**Java.** `tls_java_agent/` is a `-javaagent` (JDK 21, using the ASM copy inside `java.base`) that hooks the TLS engine
+**Java.** `integrations/tls_java_agent/` is a `-javaagent` (JDK 21, using the ASM copy inside `java.base`) that hooks the TLS engine
 and socket streams and sends one label per write on outgoing channels. One label per connection was not enough: a
 `GET` and a `SET` on the same Redis connection got one label and the replay gave the `SET` answer to the `GET`.
 
-**Node without any preload.** An experiment (`uv_koppeling/`) attached uprobes to libuv inside the Node binary to infer
+**Node without any preload.** An experiment (`integrations/uv_coupling/`) attached uprobes to libuv inside the Node binary to infer
 ownership without touching the service. It works for simple services where the outgoing connection is created inside
 the client's read callback, and fails for a connection pool with uneven processing time (21 to 41 percent correct).
 libuv knows which connection is being read, not which request is being served; the JavaScript async context does not
@@ -441,7 +441,7 @@ run. Two clocks matter:
 When the recorder starts it writes one `clock` record with the offset between the wall clock and TAI. The replay uses
 it to convert recorded TAI times back to wall clock times.
 
-### 10.2 The LD_PRELOAD shim (`replay_clock.c`)
+### 10.2 The LD_PRELOAD shim (`replay/replay_clock.c`)
 
 Built as `replay_clock.so` and loaded with `LD_PRELOAD`. It wraps `clock_gettime` (realtime variants),
 `gettimeofday` and `time`.
@@ -477,7 +477,7 @@ is how the proxy knows the owner of equal requests for threaded services (sectio
 
 Node caches the `Date` header and refreshes it on a timer, so even with the right clock a header can fall in the
 neighbouring second. The replay writes the recorded `Date` second per client port into a file (`DateSlots`,
-`DTR_DATE_FILE`) and `node_tag.js` sets the header from it in `writeHead`. Measured afterwards: 500 threaded requests,
+`DTR_DATE_FILE`) and `replay/node_tag.js` sets the header from it in `writeHead`. Measured afterwards: 500 threaded requests,
 15 runs on two kernels, no `Date` difference.
 
 ## 11. Go: clocks without libc
@@ -488,12 +488,12 @@ the application or the installed Go toolchain.
 
 ### 11.1 The Date header
 
-`go_clock/server.go` and `go_clock/dtr_date.go` replace the `Date` header logic in `net/http`. During replay
+`integrations/go_clock/server.go` and `integrations/go_clock/dtr_date.go` replace the `Date` header logic in `net/http`. During replay
 (`DTR_DATE_FILE` set) the header comes from the recorded second per client port; otherwise it is the real clock.
 
 ### 11.2 time.Now() in application code
 
-`go_clock/time_dtr/time.go.patched` changes one line in `time.Now()`: `runtimeNow()` becomes `dtrNow()`, defined in
+`integrations/go_clock/time_dtr/time.go.patched` changes one line in `time.Now()`: `runtimeNow()` becomes `dtrNow()`, defined in
 the added file `dtr_clock.go`. The rules:
 
 - Only reads made by application code count. `dtrAppCaller` walks the call stack and checks that the first caller
@@ -554,14 +554,14 @@ but is wrong: turns of different processes overlap in the recording (each proces
 the end order can differ from the order in which their requests reached Redis. Ordering by the begin is wrong for the
 same reason. The order that is actually authoritative is the order of the I/O. Each turn therefore gets as its key the
 time of the **first outgoing send inside the turn** (found between its `DTRSYNCB` and `DTRSYNC` markers; within one
-process turns do not overlap, so every send in that window belongs to the turn). `replay_cluster.py` then converts that
+process turns do not overlap, so every send in that window belongs to the turn). `replay/replay_cluster.py` then converts that
 send time to the time the dependency **received** the request (`with_dep_times`), because the dependency's Sequencer
 orders on the dependency's clock. The first attempt used the service's send time and hung: two requests can arrive at
 Redis in the opposite order of their send times.
 
 ### 12.4 The coordinator
 
-With several services there is no shared memory to put a turn lock in. `SyncCoord` in `replay_cluster.py` is a small UDP
+With several services there is no shared memory to put a turn lock in. `SyncCoord` in `replay/replay_cluster.py` is a small UDP
 server:
 
 ```
@@ -600,10 +600,10 @@ plaintext through the side channel (`DTRTLS`, `DTRPLAIN`):
 
 | Runtime | How | Change to the service |
 |---|---|---|
-| Node | `node_tag.js` preload; marks `_consumed` on the TLS handle so http reads through `data` | Start with `--require` |
-| Go | `tls_go_java/go/tag`: `tag.Listener` and `tag.Client` wrap `tls.Conn` | Replace the listener and dial |
+| Node | `replay/node_tag.js` preload; marks `_consumed` on the TLS handle so http reads through `data` | Start with `--require` |
+| Go | `integrations/tls_go_java/go/tag`: `tag.Listener` and `tag.Client` wrap `tls.Conn` | Replace the listener and dial |
 | Python asyncio | `sitecustomize` hook that patches `SSLProtocol`/`SSLObject` | One line in the handler |
-| Java | `tls_java_agent`: `-javaagent` hooking `SSLEngineImpl` and `SSLSocketImpl` streams | Start with `-javaagent` |
+| Java | `integrations/tls_java_agent`: `-javaagent` hooking `SSLEngineImpl` and `SSLSocketImpl` streams | Start with `-javaagent` |
 
 All of them are pass-through unless enabled (`TAG=1` or the preload), so production behaviour does not change.
 
@@ -618,7 +618,7 @@ the stub answers with TLS (`server_side_tls`, `TLS_CERT`/`TLS_KEY`), and the pro
 ## 14. The deterministic simulator and time travel
 
 Before the recorder existed the project started from the opposite direction: make the whole system deterministic. The
-simulator in `dtr.py` is still part of the project and still useful.
+simulator in `simulator/dtr.py` is still part of the project and still useful.
 
 - **One source of non-determinism.** A virtual clock, an event queue with a total order, and one seeded random number
   generator for latencies and randomness. Services are written against `send`, `timer` and `rng`. No threads, sockets
@@ -633,9 +633,9 @@ simulator in `dtr.py` is still part of the project and still useful.
 - **Why it is Heisenbug-free.** Tracing and checkpoints never touch the RNG and never change timing, so a run with a
   checkpoint on every step produces exactly the same trace as a run without checkpoints. The tests check that.
 
-`scenario.py` contains a deliberate race: a coordinator times out an order and compensates it, a late `ok` arrives and
-the order is committed anyway. `demo.py` searches for failing seeds (137 of 300 show the race), records one, replays it
-and steps back to the message that flipped the order. `bpf_to_trace.py` and `trace_player.py` load real recordings into
+`simulator/scenario.py` contains a deliberate race: a coordinator times out an order and compensates it, a late `ok` arrives and
+the order is committed anyway. `simulator/demo.py` searches for failing seeds (137 of 300 show the race), records one, replays it
+and steps back to the message that flipped the order. `simulator/bpf_to_trace.py` and `simulator/trace_player.py` load real recordings into
 the simulator, so `goto` and `back` work over a real timeline.
 
 ## 15. What "identical" means and how it is tested
@@ -651,10 +651,10 @@ passes is impossible to miss:
 | Replay with more requests than recorded | the overlay panics |
 | A modified service (stock minus 2 instead of minus 1) | the first difference is shown at `SET stock` |
 
-Unit tests (`python -m unittest test_replay test_dtr test_bg`): the record parser, conversation building, labels,
+Unit tests (after `sh flatten.sh`, in `_flat`: `python -m unittest test_replay test_dtr test_bg`): the record parser, conversation building, labels,
 ownership, clock slots, the Sequencer, the coordinator, turn ordering and the simulator.
 
-End-to-end regression (`go_clock/bg/regress_all.sh`, on a test machine with the recorder): proofs of concept for the
+End-to-end regression (`integrations/go_clock/bg/regress_all.sh`, on a test machine with the recorder): proofs of concept for the
 background clock, the cluster replay of a Go service, a Redis race sequentially and concurrently, two and three services
 with a shared counter, concurrent requests over two services, and incoming TLS. Last run green on Debian 13 (kernel
 6.12.118, two machines) and Debian 12 (kernel 6.1.0-47).

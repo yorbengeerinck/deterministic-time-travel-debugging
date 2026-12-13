@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: python3 -m unittest test_dtr test_replay test_bg
+      - run: sh flatten.sh && cd _flat && python3 -m unittest test_dtr test_replay test_bg
 
   site:
     needs: test

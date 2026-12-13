@@ -6,5 +6,5 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # on the host named python3 or redis-server gets recorded.
 RUN ln -s /usr/bin/python3 /usr/bin/demosvc && ln -s /usr/bin/redis-server /usr/bin/demoredis
 WORKDIR /app
-COPY recorder.bpf.c recorder.c Makefile.rec recfile.py replay.py replay_cluster.py race_app.py race_client.py race_analyze.py demo/demo.sh ./
+COPY recorder/ replay/recfile.py replay/replay.py replay/replay_cluster.py replay/race_analyze.py examples/race_app.py examples/race_client.py demo/demo.sh ./
 CMD ["sh", "demo.sh"]

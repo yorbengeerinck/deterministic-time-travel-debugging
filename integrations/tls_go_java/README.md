@@ -1,7 +1,7 @@
 # TLS recording for Go and Python asyncio
 
 Tools and measurements for programs that do not use libssl on the socket. Results are in
-[docs/development-log.md](../docs/development-log.md). Java has its own
+[docs/development-log.md](../../docs/development-log.md). Java has its own
 agent in [tls_java_agent/](../tls_java_agent/).
 
 ## Folders

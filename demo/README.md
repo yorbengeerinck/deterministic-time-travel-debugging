@@ -14,7 +14,7 @@ What you see:
 
 1. The recorder is compiled against your kernel.
 2. The race happens live: more tickets sold than exist.
-3. `race_analyze.py` shows which service read and wrote the stock, in order.
+3. `replay/race_analyze.py` shows which service read and wrote the stock, in order.
 4. The cluster replay starts both services again and lets their Redis requests through in the recorded order:
    `CLUSTER-REPLAY IDENTICAL`, the same answers and the same final stock.
 5. A negative control starts from another stock, so the replay must report `CLUSTER-REPLAY DIFFERS`.

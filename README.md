@@ -65,17 +65,25 @@ Recordings contain decrypted traffic. Treat them as secrets.
 
 | Path | Contents |
 |---|---|
-| `recorder.bpf.c`, `recorder.c`, `Makefile.rec` | The eBPF recorder |
-| `recfile.py` | Reader for the binary recording format |
-| `replay.py` | Replay of one service |
-| `replay_cluster.py` | Replay of several services with an ordering proxy and a coordinator |
-| `replay_clock.c` | Wall clock shim (`LD_PRELOAD`) |
-| `go_clock/` | Go overlays for `net/http` and `time`; `go_clock/bg/` adds background goroutines and turns |
-| `node_tag.js`, `tls_go_java/`, `tls_java_agent/` | Ownership labels and TLS plaintext from inside services |
-| `dtr.py`, `scenario.py`, `demo.py`, `trace_player.py` | Deterministic simulator with time travel |
-| `test_*.py` | Unit tests (`python -m unittest test_replay test_dtr test_bg`) |
+| `recorder/` | The eBPF recorder (`recorder.bpf.c`, `recorder.c`, `Makefile.rec`) |
+| `replay/` | Recording reader, replay of one service or a cluster, clock shim, Node preload, race analysis |
+| `integrations/` | Go overlays, ownership labels and TLS plaintext for Go, Python and Java, libuv experiment |
+| `simulator/` | Deterministic simulator with time travel |
+| `tests/` | Unit tests |
+| `examples/` | Services with the race, in eight languages, and other test services |
+| `experiments/` | Record and replay scripts, checks and measurements used during development |
+| `tracers/` | Earlier bpftrace tracers |
+| `data/` | Recordings and measurement results |
 | `demo/` | Docker Compose demo |
 | `docs/` | How it works, features, development log, website source |
+
+The unit tests and the experiment scripts expect all files side by side, as on the test machines. `flatten.sh` builds
+that working directory:
+
+```sh
+sh flatten.sh
+cd _flat && python3 -m unittest test_replay test_dtr test_bg
+```
 
 ## License
 
@@ -86,5 +94,5 @@ You may read, use, study and improve this code for noncommercial purposes, and s
 license. **Commercial use of any kind requires prior written permission from the copyright holder.** This is a
 source-available license, not an OSI open source license. See [LICENSE.md](LICENSE.md).
 
-Exception: the eBPF kernel programs (`recorder.bpf.c`, `uv_koppeling/uvtap.bpf.c`) are
+Exception: the eBPF kernel programs (`recorder/recorder.bpf.c`, `integrations/uv_coupling/uvtap.bpf.c`) are
 [GPL-2.0-only](LICENSES/GPL-2.0.txt).

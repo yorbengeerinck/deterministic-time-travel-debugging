@@ -16,3 +16,4 @@ tsrv
 # Private notes (kept locally, not published)
 notes/
 _site/
+_flat/

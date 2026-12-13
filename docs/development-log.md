@@ -5,7 +5,7 @@ What was built, in what order, what broke and what the measurements said. The de
 
 ## Simulator first
 
-The project started as a deterministic simulator (`dtr.py`): all non-determinism goes through it, so the same seed
+The project started as a deterministic simulator (`simulator/dtr.py`): all non-determinism goes through it, so the same seed
 gives the same trace, with `goto` and `back` over checkpoints. It proved the idea but required services to be written
 against its API.
 

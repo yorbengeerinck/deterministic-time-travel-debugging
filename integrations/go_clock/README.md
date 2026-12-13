@@ -2,7 +2,7 @@
 
 Go reads the time through the vDSO without libc, so the `LD_PRELOAD` clock shim does not see it. These overlays patch
 the Go standard library at build time with `go build -overlay overlay.json`; the application and the installed Go
-toolchain stay unchanged. Tested with Go 1.24.4. Background and design: [docs/how-it-works.md](../docs/how-it-works.md),
+toolchain stay unchanged. Tested with Go 1.24.4. Background and design: [docs/how-it-works.md](../../docs/how-it-works.md),
 sections 11 and 12.
 
 ## The Date header (`server.go`, `dtr_date.go`)
